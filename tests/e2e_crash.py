@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Crash test: a throwaway zellij session's server is killed, then the session comes back
   1. without the layout fix (plain `zellij attach`): the watcher must revive the Claude pane,
-  2. through `zellij-claude sync` (the shell wrapper's path): the fix must resume it at once.
+  2. through `zchad sync` (the shell wrapper's path): the fix must resume it at once.
 
 A fake `claude` (a script on PATH that logs its arguments and sleeps) stands in for Claude Code,
 and the snapshot the Claude hooks would have written is written by the test, right before each
@@ -13,7 +13,7 @@ import argparse, fcntl, importlib.machinery, importlib.util, json, os, pty, sele
 import struct, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZC = os.path.join(HERE, "..", "bin", "zellij-claude")
+ZC = os.path.join(HERE, "..", "bin", "zchad")
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", default=os.path.expanduser("~/.config/zellij/config.kdl"))
 ap.add_argument("--session", default="zc-crash-test")

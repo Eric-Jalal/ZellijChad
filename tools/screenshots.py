@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the README's pictures from a real zellij session.
 
-A throwaway session with its own zellij-claude (state, config, watcher) is set up as a small
+A throwaway session with its own zchad (state, config, watcher) is set up as a small
 scene: two repositories with a stand-in remote, a canned GitHub CLI, a pane that looks like a
 Claude Code session. The terminal's output is fed to a terminal emulator and painted to PNG.
 

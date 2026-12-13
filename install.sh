@@ -1,5 +1,5 @@
 #!/bin/sh
-# zellij-claude installer. Safe to run again (it updates in place).
+# ZellijChad installer. Safe to run again (it updates in place).
 #
 #   ./install.sh               install or update
 #   ./install.sh --link        symlink the scripts instead of copying (for hacking on them)
@@ -21,7 +21,7 @@ PLUGINS=$ZDIR/plugins
 CONFIG=${ZELLIJ_CONFIG_FILE:-$ZDIR/config.kdl}
 OWN_CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/zellij-claude/config.ini
 STATE=$HOME/.local/state/zellij-claude
-RELEASE=https://github.com/Eric-Jalal/zellij-claude/releases/latest/download
+RELEASE=https://github.com/Eric-Jalal/ZellijChad/releases/latest/download
 TESTED=0.42.2
 WASM="status-bar tab-bar zc-helper"
 
@@ -45,11 +45,11 @@ warn() { printf '\033[1;33m==>\033[0m %s\n' "$*" >&2; }
 command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 command -v zellij >/dev/null || { echo "zellij is required (https://zellij.dev)" >&2; exit 1; }
 
-HOOK="$BIN/zellij-claude hook"
+HOOK="$BIN/zchad hook"
 # the hook that guards a session's memory runs before every tool call: it is a shell test that
 # leaves at once unless some session has its memory switched off or moved
-GUARD="[ -e $STATE/memory/restricted ] || exit 0; exec $BIN/zellij-claude hook"
-LINE="$BIN/zellij-claude statusline"
+GUARD="[ -e $STATE/memory/restricted ] || exit 0; exec $BIN/zchad hook"
+LINE="$BIN/zchad statusline"
 ZSHRC=${ZDOTDIR:-$HOME}/.zshrc
 SOURCE_LINE="[ -f \"$SHARE/zellij-claude.zsh\" ] && source \"$SHARE/zellij-claude.zsh\"  # zellij-claude"
 
@@ -65,12 +65,14 @@ mode, hook, guard, line = sys.argv[1:5]
 p = pathlib.Path.home() / ".claude/settings.json"
 d = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
 hooks = d.setdefault("hooks", {})
+OURS_HOOK = ("zchad hook", "zellij-claude hook")
+OURS_LINE = ("zchad statusline", "zellij-claude statusline")
 ours = {"SessionStart": hook, "Stop": hook, "SessionEnd": hook, "UserPromptSubmit": hook,
         "Notification": hook, "PreToolUse": guard}
 for ev in set(ours) | set(hooks):
     groups = hooks.setdefault(ev, [])
-    for g in groups:  # ours end in "zellij-claude hook", whatever version wrote them
-        g["hooks"] = [h for h in g.get("hooks", []) if not h.get("command", "").endswith("zellij-claude hook")]
+    for g in groups:  # ours end in "zchad hook" ("zellij-claude hook" before the rename), whatever version wrote them
+        g["hooks"] = [h for h in g.get("hooks", []) if not h.get("command", "").endswith(OURS_HOOK)]
     groups[:] = [g for g in groups if g.get("hooks")]
     if mode == "add" and ev in ours:
         groups.append({"hooks": [{"type": "command", "command": ours[ev], "timeout": 10}]})
@@ -82,9 +84,9 @@ if not hooks:
 current = (d.get("statusLine") or {}).get("command", "")
 if mode == "add" and "statusLine" not in d:
     d["statusLine"] = {"type": "command", "command": line}
-elif mode == "remove" and current.endswith("zellij-claude statusline"):
+elif mode == "remove" and current.endswith(OURS_LINE):
     del d["statusLine"]
-elif mode == "add" and not current.endswith("zellij-claude statusline") and "zellij-claude" not in current:
+elif mode == "add" and not current.endswith(OURS_LINE) and "zellij-claude" not in current and "zchad" not in current:
     print("keep")
 p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 EOF
@@ -130,11 +132,11 @@ if [ "$UNINSTALL" = 1 ]; then
     claude_settings remove && say "Claude Code hooks removed"
     python3 "$REPO/install/permissions.py" remove "$PLUGINS"
     zshrc remove && say "zsh line removed from $ZSHRC"
-    [ -x "$BIN/zellij-claude" ] && "$BIN/zellij-claude" stop-watch 2>/dev/null || true
-    rm -f "$BIN/zellij-claude" "$BIN/claude-resume"
+    [ -x "$BIN/zchad" ] && "$BIN/zchad" stop-watch 2>/dev/null || true
+    rm -f "$BIN/zchad" "$BIN/zellij-claude" "$BIN/claude-resume"
     for p in $WASM; do rm -f "$PLUGINS/$p.wasm"; done
     rm -rf "$SHARE"
-    say "zellij-claude removed (its state stays in $STATE, its settings in $OWN_CONFIG)"
+    say "ZellijChad removed (its state stays in $STATE, its settings in $OWN_CONFIG)"
     exit 0
 fi
 
@@ -143,7 +145,7 @@ fi
 ZV=$(zellij --version | awk '{print $NF}')
 case $ZV in
     0.42.*) ;;
-    *) warn "zellij $ZV: zellij-claude is tested with $TESTED; the bar plugins are built for 0.42" ;;
+    *) warn "zellij $ZV: ZellijChad is tested with $TESTED; the bar plugins are built for 0.42" ;;
 esac
 case "$ICONS" in
     "") ICONS=$(pick_icons) ;;
@@ -151,7 +153,9 @@ case "$ICONS" in
     *) echo "--icons takes nerd or plain" >&2; exit 2 ;;
 esac
 
-install_file "$REPO/bin/zellij-claude" "$BIN/zellij-claude"
+install_file "$REPO/bin/zchad" "$BIN/zchad"
+# the name the project started under: hooks, plugins and shell lines of earlier installs call it
+ln -sf zchad "$BIN/zellij-claude.zc-new" && mv -f "$BIN/zellij-claude.zc-new" "$BIN/zellij-claude"
 install_file "$REPO/bin/claude-resume" "$BIN/claude-resume"
 install_file "$REPO/shell/zellij-claude.zsh" "$SHARE/zellij-claude.zsh"
 install_file "$REPO/config.example.ini" "$SHARE/config.example.ini"
@@ -206,25 +210,26 @@ if [ "$CLAUDE" = 1 ] && [ -d "$HOME/.claude" ]; then
     say "Claude Code hooks added to ~/.claude/settings.json"
     if [ "$kept" = keep ]; then
         warn "your Claude Code status line is kept; to show branch, pull request and memory in it, add"
-        warn "    \$($BIN/zellij-claude segment \"\$dir\" \"\$session_id\")   to its script"
+        warn "    \$($BIN/zchad segment \"\$dir\" \"\$session_id\")   to its script"
     fi
 fi
 
 zshrc add
 say "zsh: $ZSHRC sources $SHARE/zellij-claude.zsh"
 
-"$BIN/zellij-claude" restart-watch
+"$BIN/zchad" restart-watch
 say "watcher running"
 
 cat <<EOF
 
-  zellij-claude is installed. Open a new terminal (or: source $ZSHRC), then
+  ZellijChad is installed. Open a new terminal (or: source $ZSHRC), then
 
     zellij               pick or name a session (every session has a name)
     Alt g                the pane's menu: branch, pull request, update from the base branch, memory
     Ctrl p  u / g / m    reopen the last closed pane / the menu / Claude's memory on or off
     Ctrl t  u            reopen the last closed tab
     Alt u                reopen whatever you closed last
+    zchad status         the branch here, its pull request, what an update would do
     claude-resume        open any Claude Code conversation where it lived
 
   Settings: $OWN_CONFIG  (auto-update is off until you turn it on there or in the menu)

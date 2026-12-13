@@ -1,4 +1,4 @@
-# zellij-claude for zsh. Source it from ~/.zshrc (install.sh adds the line):
+# ZellijChad for zsh. Source it from ~/.zshrc (install.sh adds the line):
 #
 #   source ~/.local/share/zellij-claude/zellij-claude.zsh
 #
@@ -7,9 +7,9 @@
 #     which one to attach to or what to call the new one;
 #   - the zellij server gets a high open-files limit: a terminal app on macOS hands its shells 256,
 #     and a zellij server with many panes and tabs dies with "Too many open files" (os error 24);
-#   - dead sessions are prepared before attaching (`zellij-claude sync`): every Claude Code pane
+#   - dead sessions are prepared before attaching (`zchad sync`): every Claude Code pane
 #     resumes its conversation instead of starting fresh;
-#   - the watcher that remembers closed panes and tabs is running (`zellij-claude ensure-watch`).
+#   - the watcher that remembers closed panes and tabs is running (`zchad ensure-watch`).
 
 : ${ZELLIJ_CLAUDE_BIN:=$HOME/.local/bin/zellij-claude}
 

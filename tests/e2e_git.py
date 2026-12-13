@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Git in the bars, end to end. A real zellij client in a pty, in a throwaway session with its own
-zellij-claude beside the real one (own state, config and watcher), a throwaway repository whose
+zchad beside the real one (own state, config and watcher), a throwaway repository whose
 "origin" is a bare repository reached through a stand-in for ssh, and a canned GitHub CLI.
 
   - the status bar shows the pane's folder, branch and pull request,
@@ -121,7 +121,12 @@ c = Client(zellij_config(), NAME, cols=200, rows=30, cwd=repo, env=ZC_ENV)
 
 
 def bar():
-    return c.row(-1) if c.screen is not None else c.text(0)[-2000:]
+    if c.screen is not None:
+        return c.row(-1)
+    # without pyte there is only the raw output: take it from the last time the bar was drawn
+    text = c.text(0)[-2000:]
+    drawn = list(re.finditer(r"(NORMAL|LOCKED|PANE|TAB|RESIZE|MOVE|SEARCH|SESSION|SCROLL) ", text))
+    return text[drawn[-1].start():] if drawn else text
 
 
 def top():
@@ -183,7 +188,7 @@ try:
           json.load(open(os.path.join(STATE, "git", "prefs.json")))[repo]["update"] == "rebase")
     c.key(b"q", 2.5)
     names = c.action("dump-layout").stdout
-    check("menu: q closes it", 'name="zellij-claude"' not in names, names[-400:])
+    check("menu: q closes it", 'name="ZellijChad"' not in names, names[-400:])
     closed = json.load(open(os.path.join(STATE, "closed", NAME + ".json"))) if os.path.exists(
         os.path.join(STATE, "closed", NAME + ".json")) else []
     check("menu: closing it is not remembered as a closed pane", not closed, closed)

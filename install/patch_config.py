@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add (or remove) zellij-claude's part of a zellij config.kdl.
+"""Add (or remove) ZellijChad's part of a zellij config.kdl.
 
     patch_config.py CONFIG --plugins DIR [--icons nerd|plain]
                                                 add: the keys, both bars, the helper, options
@@ -12,7 +12,7 @@ it twice gives the same file. An existing binding of the same key is left alone 
 import argparse, importlib.machinery, importlib.util, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-loader = importlib.machinery.SourceFileLoader("zc", os.path.join(HERE, "..", "bin", "zellij-claude"))
+loader = importlib.machinery.SourceFileLoader("zc", os.path.join(HERE, "..", "bin", "zchad"))
 spec = importlib.util.spec_from_loader("zc", loader)
 zc = importlib.util.module_from_spec(spec)
 loader.exec_module(zc)
@@ -151,7 +151,7 @@ def patch(text, plugins, icons="nerd"):
                 continue
             taken = [c for c in node.children if c.name == "bind" and key in [str(a) for a in c.args()]]
             if taken:
-                warnings.append('%s mode already binds "%s"; left as it is (zellij-claude would %s)'
+                warnings.append('%s mode already binds "%s"; left as it is (ZellijChad would %s)'
                                 % (mode, key, why))
                 continue
             pos = closing_line(text, node)
@@ -172,7 +172,7 @@ def patch(text, plugins, icons="nerd"):
                            lambda m: "\n".join(m.group(1) + l for l in bars[name]), block, flags=re.M)
         block = block.replace("plugins {\n", "plugins {\n    %s\n" % helper, 1)
         edits.append((len(text), len(text), sep(text) + region(block.rstrip("\n").split("\n"), 0,
-                                                           "plugin aliases, with zellij-claude's bars")))
+                                                           "plugin aliases, with ZellijChad's bars")))
     else:
         ins = closing_line(text, pl)
         for name, why in BARS:
@@ -232,7 +232,7 @@ def main():
             ap.error("--plugins is required")
         out, warnings = patch(text, os.path.abspath(os.path.expanduser(a.plugins)), a.icons)
     for w in warnings:
-        print("zellij-claude: " + w, file=sys.stderr)
+        print("zchad: " + w, file=sys.stderr)
     if a.stdout:
         sys.stdout.write(out)
     elif out != text:

@@ -69,8 +69,8 @@ def look(repo, fetch=True):
 
 
 # ---------------------------------------------------------------- remotes and rules
-check("remote: ssh alias", zc.parse_remote("git@github.com-personal:Eric-Jalal/zellij-claude.git")
-      == ("github.com-personal", "Eric-Jalal/zellij-claude"))
+check("remote: ssh alias", zc.parse_remote("git@github.com-personal:Eric-Jalal/ZellijChad.git")
+      == ("github.com-personal", "Eric-Jalal/ZellijChad"))
 check("remote: https", zc.parse_remote("https://github.com/zellij-org/zellij") == ("github.com", "zellij-org/zellij"))
 check("remote: ssh url with port", zc.parse_remote("ssh://git@git.example.com:2222/team/app.git")
       == ("git.example.com", "team/app"))

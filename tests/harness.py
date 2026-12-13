@@ -15,7 +15,7 @@ import fcntl, importlib.machinery, importlib.util, os, pty, re, resource, select
 import subprocess, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZC_PATH = os.path.join(HERE, "..", "bin", "zellij-claude")
+ZC_PATH = os.path.join(HERE, "..", "bin", "zchad")
 
 
 def load_zc():
@@ -28,7 +28,7 @@ def load_zc():
 
 def clean_env(extra=None):
     """The environment without the zellij session the tests may be run from; `extra` on top
-    (ZELLIJ_CLAUDE_STATE and friends give the session its own zellij-claude)."""
+    (ZELLIJ_CLAUDE_STATE and friends give the session its own zchad)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("ZELLIJ")}
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
@@ -51,7 +51,7 @@ class Client:
         except ImportError:
             pass
         if self.env.get("ZELLIJ_CLAUDE_STATE"):
-            # the session belongs to the test's own zellij-claude: the real watcher leaves it alone
+            # the session belongs to the test's own zchad: the real watcher leaves it alone
             info = os.path.join(load_zc().info_root(), name)
             os.makedirs(info, exist_ok=True)
             with open(os.path.join(info, "zellij-claude-owner"), "w") as f:

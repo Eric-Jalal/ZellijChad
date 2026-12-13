@@ -4,13 +4,13 @@
   - closed panes and tabs are remembered (with their directory and layout),
   - Ctrl p u, Ctrl t u and Alt u bring them back, the helper plugin never shows up on screen.
 
-usage: tests/e2e_reopen.py [--config CONFIG.kdl]   (a config with the zellij-claude snippet)
+usage: tests/e2e_reopen.py [--config CONFIG.kdl]   (a config with the ZellijChad snippet)
 """
 import argparse, fcntl, importlib.machinery, importlib.util, json, os, pty, re, resource, select
 import struct, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZC = os.path.join(HERE, "..", "bin", "zellij-claude")
+ZC = os.path.join(HERE, "..", "bin", "zchad")
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", default=os.path.expanduser("~/.config/zellij/config.kdl"))
 ap.add_argument("--session", default="zc-reopen-test")
