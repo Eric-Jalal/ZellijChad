@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Keep Claude Code conversations alive across zellij session resurrection.
+"""ZellijChad: zellij bars that know your branch, your pull request and your Claude Code sessions,
+and sessions that survive a crash or a reboot.
+
+The command is `zchad`. `zellij-claude` is the same program under the name the project started
+with; its settings and state directories keep that name.
 
 Sessions
   check         dry run against the live sessions: show what a resurrection would run
@@ -57,7 +61,8 @@ HOME = os.path.expanduser("~")
 os.environ["PATH"] = os.pathsep.join(
     [os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", os.path.join(HOME, ".local/bin")])
 # ZELLIJ_CLAUDE_STATE, ZELLIJ_CLAUDE_CONFIG and ZELLIJ_CLAUDE_ONLY (session names, comma separated)
-# give a second, separate zellij-claude: the tests run theirs beside the real one
+# give a second, separate instance: the tests run theirs beside the real one.
+# The state and settings directories keep the name the project started under (zellij-claude).
 STATE = os.environ.get("ZELLIJ_CLAUDE_STATE") or os.path.join(HOME, ".local/state/zellij-claude")
 ONLY = [n for n in os.environ.get("ZELLIJ_CLAUDE_ONLY", "").split(",") if n]
 OWNER_FILE = "zellij-claude-owner"
@@ -711,7 +716,7 @@ def rewrite(name, dry=False, gen=None):
     if dry or out == text:
         return report
     if out.count(PLUGINS) > text.count(PLUGINS):
-        report.append("%s: bars switched to zellij-claude's" % name)
+        report.append("%s: bars switched to ZellijChad's" % name)
     bdir = os.path.join(STATE, "backups")
     os.makedirs(bdir, exist_ok=True)
     shutil.copy2(lpath, os.path.join(bdir, "%s-%s.kdl" % (name, time.strftime("%Y%m%d-%H%M%S"))))
@@ -790,7 +795,7 @@ COPY_EVERY = 10
 REVIVE_WINDOW = 900       # only a server younger than this is revived
 
 
-# What zellij-claude's plugins may do. zellij asks in the plugin's own pane; a one-line bar has
+# What ZellijChad's plugins may do. zellij asks in the plugin's own pane; a one-line bar has
 # little room for the question and a hidden helper has no pane at all, so the answers are written
 # into zellij's permissions.kdl ahead (zellij keys the file by the plugin's path).
 PERMISSIONS = {"status-bar.wasm": ["ReadApplicationState", "ReadCliPipes"],
@@ -829,7 +834,7 @@ def grant_permissions(plugins=None, remove=False):
 
 
 def own_bars(text):
-    """Points zellij's own status bar and tab bar at zellij-claude's, where those are installed."""
+    """Points zellij's own status bar and tab bar at ZellijChad's, where those are installed."""
     for stock, own in OWN_BARS.items():
         if os.path.exists(own):
             text = text.replace('location="%s"' % stock, 'location="file:%s"' % own)
@@ -880,7 +885,7 @@ def live_names():
             continue
         if not fresh or server_id(name) is None or (ONLY and name not in ONLY):
             continue
-        # a session can belong to another zellij-claude (the tests run theirs): it says so in a
+        # a session can belong to another instance (the tests run theirs): it says so in a
         # file beside zellij's own session files
         try:
             with open(os.path.join(d, OWNER_FILE)) as f:
@@ -1080,9 +1085,23 @@ def closed_path(name):
     return os.path.join(CLOSED, name + ".json")
 
 
+# The pane menu: a floating pane with this name. Closing it is not a close worth remembering.
+MENU_TITLE = "ZellijChad"
+
+
+def is_menu(rec):
+    """zellij reports a pane's command as what runs in it at that instant, and for the menu that
+    can be a git it started; the pane's name does not change."""
+    if rec["kind"] != "pane":
+        return False
+    if rec.get("floating") and rec.get("title") in (MENU_TITLE, "zellij-claude"):
+        return True
+    return os.path.basename(rec.get("command") or "") in ("zchad", "zellij-claude") \
+        and "menu-ui" in rec.get("args", [])
+
+
 def push_closed(name, recs):
-    recs = [r for r in recs if not (r["kind"] == "pane" and os.path.basename(r.get("command") or "")
-                                    == "zellij-claude" and "menu-ui" in r.get("args", []))]
+    recs = [r for r in recs if not is_menu(r)]
     if not recs:
         return
     stack = (read_json(closed_path(name)) or []) + recs
@@ -1459,7 +1478,7 @@ def watch():
         except OSError:
             changed = False  # mid-install: look again next round
         if changed:  # a new version was installed: run it
-            log("watch: zellij-claude changed on disk, starting the new one")
+            log("watch: the script changed on disk, starting the new one")
             fcntl.flock(lock, fcntl.LOCK_UN)
             os.execv(sys.executable, [sys.executable, me, "watch"])
         names = live_names()
@@ -2187,7 +2206,7 @@ MEM_SESSIONS = os.path.join(MEMORY, "sessions")
 # exists while some session has its memory switched off or moved: the PreToolUse hook is a shell
 # test for this file, so sessions pay nothing while every memory is simply on
 RESTRICTED = os.path.join(MEMORY, "restricted")
-# Passed as `claude --settings <file>` when zellij-claude starts a session whose memory is not
+# Passed as `claude --settings <file>` when ZellijChad starts a session whose memory is not
 # Claude Code's own: a file rather than inline JSON, so the argument has no spaces or quotes
 MEM_OFF_SETTINGS = os.path.join(MEMORY, "claude-memory-off.json")
 BUILT_IN = "auto-memory"
@@ -2307,7 +2326,7 @@ def memory_verdict(data):
     if on and provider == BUILT_IN:
         return None
     tool, inp = data.get("tool_name") or "", data.get("tool_input") or {}
-    off = "Memory is switched off for this session (the user did that in zellij-claude). " \
+    off = "Memory is switched off for this session (the user did that in ZellijChad). " \
           "Nothing is read from memory or saved to it here; the work goes on without it."
     if tool.startswith("mcp__"):
         if on:
@@ -2324,7 +2343,7 @@ def memory_verdict(data):
     if not is_memory(os.path.expanduser(target) if isinstance(target, str) else None):
         return None
     if on:
-        return "This session keeps its memory in %s (chosen in zellij-claude), not in Claude Code's " \
+        return "This session keeps its memory in %s (chosen in ZellijChad), not in Claude Code's " \
                "memory files; those are left alone here." % provider.partition(":")[2]
     return off
 
@@ -2335,9 +2354,9 @@ def memory_context(sid):
     if pref["on"] and pref["provider"] == BUILT_IN:
         return None
     if not pref["on"]:
-        return "Memory is switched off for this session (the user did that in zellij-claude): " \
+        return "Memory is switched off for this session (the user did that in ZellijChad): " \
                "memory files and memory tools are neither read nor written in this session."
-    return "This session keeps its memory in %s (chosen in zellij-claude); Claude Code's own " \
+    return "This session keeps its memory in %s (chosen in ZellijChad); Claude Code's own " \
            "memory files are not used in this session." % pref["provider"].partition(":")[2]
 
 
@@ -2374,7 +2393,7 @@ def sync_memory(mdir, sid="", force=False):
     """Sends a memory directory to its git remote if it changed since the last time."""
     method = memory_sync_method(mdir)
     if method is None:
-        return False, "no git remote set up for this memory (see `zellij-claude memory remote`)"
+        return False, "no git remote set up for this memory (see `zchad memory remote`)"
     stamp = memory_stamp(mdir)
     last = read_json(synced_path(mdir)) or {}
     if not force and last.get("ok") and last.get("stamp", 0) >= stamp:
@@ -2580,7 +2599,7 @@ def auto_update(info, how, sids):
         log("git %s: no update: %s" % (info["top"], text))
         return
     for sid in sids:
-        add_note(sid, "zellij-claude brought this work tree up to date while it had no uncommitted "
+        add_note(sid, "ZellijChad brought this work tree up to date while it had no uncommitted "
                       "changes: %s. Files on disk can differ from what was read earlier in this "
                       "conversation. The tip from before is kept in refs/zellij-claude/backup/%s."
                  % (text, info["branch"]))
@@ -2893,7 +2912,7 @@ def describe(info):
 
 
 def update_now(path, fetch=True):
-    """`zellij-claude update`: fetch, then bring the base branch in if that is safe."""
+    """`zchad update`: fetch, then bring the base branch in if that is safe."""
     info = tree_now(path)
     if info is None:
         return False, "not in a git work tree"
@@ -2942,7 +2961,7 @@ def open_menu(name, pane):
     pane, rec = pane_record_ui(name, pane)
     if pane is None:
         return
-    zj(name, "new-pane", "--floating", "--close-on-exit", "--name", "zellij-claude", "--width", "78",
+    zj(name, "new-pane", "--floating", "--close-on-exit", "--name", MENU_TITLE, "--width", "78",
        "--height", "22", "--", os.path.abspath(__file__), "menu-ui", "--session", name, "--pane", str(pane))
 
 
@@ -2953,7 +2972,7 @@ def toggle_memory(name, pane):
         return None
     pref = set_memory_pref(rec["sid"], on=not memory_pref(rec["sid"])["on"])
     add_note(rec["sid"], memory_context(rec["sid"]) or
-             "Memory is switched on again for this session (the user did that in zellij-claude).")
+             "Memory is switched on again for this session (the user did that in ZellijChad).")
     log("memory %s pane %s (%s): %s" % (name, pane, rec["sid"][:8], "on" if pref["on"] else "off"))
     return pref
 
@@ -2986,8 +3005,8 @@ def menu_lines(name, pane, message, picking):
     _, rec = pane_record_ui(name, pane)
     out, keys = [], []
     if not rec:
-        return ["", "  " + paint("zellij-claude knows nothing about this pane yet.", "dim"),
-                "  " + paint("(is the watcher running? `zellij-claude ensure-watch`)", "dim"), "",
+        return ["", "  " + paint("ZellijChad knows nothing about this pane yet.", "dim"),
+                "  " + paint("(is the watcher running? `zchad ensure-watch`)", "dim"), "",
                 "  " + paint("q", "blue", True) + " close"], None, None
     info = tree_now(rec.get("top") or rec["cwd"])
     sid = rec.get("sid")
@@ -3007,7 +3026,7 @@ def menu_lines(name, pane, message, picking):
         method = memory_sync_method(mdir)
         last = read_json(synced_path(mdir)) or {}
         if method is None:
-            sync = paint("no git remote set up (zellij-claude memory remote URL)", "dim")
+            sync = paint("no git remote set up (zchad memory remote URL)", "dim")
         elif not pref["sync"]:
             sync = paint("off for this session", "dim")
         else:
@@ -3075,7 +3094,7 @@ def menu_ui(name, pane):
                     chosen = picking[int(k) - 1]
                     set_memory_pref(sid, provider=chosen["id"], on=True)
                     add_note(sid, memory_context(sid) or "This session keeps its memory in Claude Code's "
-                                                         "own memory files again (chosen in zellij-claude).")
+                                                         "own memory files again (chosen in ZellijChad).")
                     log("memory %s (%s): provider %s" % (name, sid[:8], chosen["id"]))
                     message = paint("memory now lives in " + chosen["name"], "green")
                 picking = None
@@ -3153,7 +3172,7 @@ def segment(cwd, sid=None):
 
 def statusline():
     """A whole status line for Claude Code (`"statusLine": {"type": "command", "command":
-    "zellij-claude statusline"}`): folder, branch and pull request, memory, model, context."""
+    "zchad statusline"}`): folder, branch and pull request, memory, model, context."""
     try:
         data = json.load(sys.stdin)
     except ValueError:
@@ -3193,7 +3212,7 @@ def target_session(opts):
 
 
 def memory_command(args):
-    """zellij-claude memory [on|off|toggle|sync|providers|provider ID|remote URL]
+    """zchad memory [on|off|toggle|sync|providers|provider ID|remote URL]
     for the Claude session of a pane (--session NAME --pane ID, default: the focused one) or --sid."""
     opts, rest = options(args, "--session", "--pane", "--sid", "--server-pid", "--dir")
     what = rest[0] if rest else "show"
@@ -3224,7 +3243,7 @@ def memory_command(args):
         on = not before["on"] if what == "toggle" else what == "on"
         set_memory_pref(sid, on=on)
         add_note(sid, memory_context(sid) or
-                 "Memory is switched on again for this session (the user did that in zellij-claude).")
+                 "Memory is switched on again for this session (the user did that in ZellijChad).")
         log("memory %s: %s" % (sid[:8], "on" if on else "off"))
     elif what == "provider" and len(rest) > 1:
         set_memory_pref(sid, provider=rest[1], on=True)
@@ -3372,7 +3391,7 @@ def main():
             log("sync note error: %r" % e)
         out = fix_all()
         if out:
-            print("zellij-claude: prepared %d Claude pane(s) for resurrection" %
+            print("zchad: prepared %d Claude pane(s) for resurrection" %
                   sum(1 for l in out if "/ pane" in l), file=sys.stderr)
     elif cmd == "check":
         check()
@@ -3428,7 +3447,7 @@ def main():
         mode = sys.argv[2] if len(sys.argv) > 2 else ""
         repo = repo_of(os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else os.getcwd()))
         if mode not in MODES or not repo:
-            print("usage: zellij-claude auto off|auto|rebase|merge [DIR]   (inside a git work tree)")
+            print("usage: zchad auto off|auto|rebase|merge [DIR]   (inside a git work tree)")
             sys.exit(1)
         set_git_pref(repo[0], "update", mode)
         print("%s: auto-update %s" % (repo[0], MODE_TEXT[mode]))
