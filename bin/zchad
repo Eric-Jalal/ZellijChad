@@ -49,6 +49,7 @@ import os
 import re
 import shlex
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -65,7 +66,7 @@ os.environ["PATH"] = os.pathsep.join(
 # The state and settings directories keep the name the project started under (zellij-claude).
 STATE = os.environ.get("ZELLIJ_CLAUDE_STATE") or os.path.join(HOME, ".local/state/zellij-claude")
 ONLY = [n for n in os.environ.get("ZELLIJ_CLAUDE_ONLY", "").split(",") if n]
-OWNER_FILE = "zellij-claude-owner"
+OWNER_DIR = "zellij-claude-owners"
 GENS = os.path.join(STATE, "sessions")
 PIDS = os.path.join(STATE, "pids")
 REGISTRY = os.path.join(HOME, ".claude/sessions")
@@ -344,24 +345,78 @@ def zellij_version():
     return _VERSION
 
 
-def session_dir(name):
-    return os.path.join(CACHE, zellij_version(), "session_info", name)
+def version_tuple(v=None):
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", v if v is not None else zellij_version())
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def era_dir():
+    """The folder zellij keeps a version's sockets and session files in: named after the version
+    up to 0.43, after the client-server contract since 0.44 (so a newer zellij finds the
+    sessions of an older one that speaks the same contract)."""
+    return "contract_version_1" if version_tuple() >= (0, 44, 0) else zellij_version()
+
+
+def index_path():
+    """zellij 0.46's session index: which session (by name) has which id. With $ZELLIJ_SOCKET_DIR
+    set, every socket directory gets its own index, named after a hash of that directory."""
+    if os.environ.get("ZELLIJ_SOCKET_DIR"):
+        digest = hashlib.sha256(sock_dir().encode()).hexdigest()[:12]
+        return os.path.join(CACHE, era_dir(), "session_index-%s.sqlite" % digest)
+    return os.path.join(CACHE, era_dir(), "session_index.sqlite")
+
+
+def session_ids():
+    """{name: id} from the session index. Since 0.46 a session's socket and cache folder are named
+    by its id, which stays when the session is renamed; a session from before ids has no entry
+    and goes by its name."""
+    if version_tuple() < (0, 46, 0):
+        return {}
+    path = index_path()
+    if not os.path.exists(path):
+        return {}
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=2)
+        try:
+            return {name: key for key, name in
+                    con.execute("SELECT COALESCE(id, name), name FROM sessions")}
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+
+
+def session_key(name, ids=None):
+    """What a session's socket and cache folder are called: its id (0.46) or its name."""
+    return (session_ids() if ids is None else ids).get(name, name)
+
+
+def session_dir(name, ids=None):
+    return os.path.join(info_root(), session_key(name, ids))
+
+
+def owner_path(name):
+    """A session can belong to another zchad (the tests run theirs): it says so in a file named
+    after the session, beside zellij's own session files."""
+    return os.path.join(CACHE, era_dir(), OWNER_DIR, name)
 
 
 # ---------------------------------------------------------------- snapshot
 
-def resolve_names(servers, live):
+def resolve_names(servers, live, ids=None):
     """Map each running server to its current session name.
 
-    A renamed session keeps its server (whose argv still names the old socket) but its
-    socket file is renamed, so match servers to sockets by the socket's creation time.
+    Up to 0.45 a renamed session keeps its server (whose argv still names the old socket) but its
+    socket file is renamed, so servers are matched to sockets by the socket's creation time.
+    Since 0.46 the socket is named by the session's id, which a rename keeps.
     """
+    ids = ids or {}
     names, taken = {}, set()
     for pid, s in servers.items():
         cand = []
         for n in live:
             try:
-                st = os.stat(os.path.join(s["sockdir"], n))
+                st = os.stat(os.path.join(s["sockdir"], ids.get(n, n)))
             except OSError:
                 continue
             bt = getattr(st, "st_birthtime", st.st_ctime)
@@ -370,11 +425,12 @@ def resolve_names(servers, live):
         if len(cand) == 1:
             names[pid] = cand[0]
             taken.add(cand[0])
+    by_key = {ids.get(n, n): n for n in live}
     bound = [s["bound"] for s in servers.values()]
     for pid, s in servers.items():
-        if pid not in names and s["bound"] in live and s["bound"] not in taken \
-                and bound.count(s["bound"]) == 1:
-            names[pid] = s["bound"]
+        n = by_key.get(s["bound"])
+        if pid not in names and n is not None and n not in taken and bound.count(s["bound"]) == 1:
+            names[pid] = n
     return names
 
 
@@ -404,7 +460,7 @@ def snapshot(exclude=()):
     if not servers:
         return
     live, _ = zellij_sessions()
-    names = resolve_names(servers, live)
+    names = resolve_names(servers, live, session_ids())
     claudes = [pid for pid, p in procs.items() if is_claude(p) and pid not in exclude]
     env = envs(claudes)
     panes = {pid: {} for pid in servers}
@@ -486,6 +542,27 @@ def assign(node, rects, out):
         raise Mismatch("too many panes")
 
 
+def claude_argv(cmd, args):
+    """The arguments Claude Code was given, if a saved command is Claude Code; else None.
+    zellij 0.46 saves the argv of the process that runs: `claude ...` for the native build, the
+    JavaScript runtime with the script first for an npm install (`node .../claude-code/cli.js ...`)."""
+    base = os.path.basename(cmd or "")
+    if base == "claude":
+        return list(args)
+    if base in ("node", "bun") and args and ("claude" in os.path.basename(args[0])
+                                             or "claude-code" in args[0]):
+        return list(args[1:])
+    return None
+
+
+def leaf_argv(leaf):
+    return [str(a) for a in leaf.child("args").args()] if leaf.child("args") else []
+
+
+def is_claude_leaf(leaf):
+    return claude_argv(leaf.prop("command"), leaf_argv(leaf)) is not None
+
+
 def resume_id(leaf):
     a = [str(x) for x in leaf.child("args").args()] if leaf.child("args") else []
     for i, x in enumerate(a[:-1]):
@@ -497,8 +574,7 @@ def resume_id(leaf):
 def pair_by_identity(tab, mpanes, entries):
     """Fallback when geometry is unusable (e.g. a fullscreen tab): pair Claude panes by
     the session id in their saved command, then by being the only one left."""
-    claude_leaves = [l for l in leaves(tab) if not l.child("plugin")
-                     and os.path.basename(l.prop("command") or "") == "claude"]
+    claude_leaves = [l for l in leaves(tab) if not l.child("plugin") and is_claude_leaf(l)]
     cands = [p for p in mpanes if not p.get("is_plugin") and str(p.get("id")) in entries]
     pairs = []
     for leaf in list(claude_leaves):
@@ -638,8 +714,8 @@ def plan(leaf, entry):
     """Return (command, args, cwd, note) for a pane, or None to leave it alone."""
     cmd = leaf.prop("command")
     base = os.path.basename(cmd) if cmd else None
-    old = [str(a) for a in leaf.child("args").args()] if leaf.child("args") else []
-    if base != "claude":
+    old = claude_argv(cmd, leaf_argv(leaf))
+    if old is None:
         if entry is None or (base is not None and base not in SHELLS):
             return None
         old = []
@@ -858,37 +934,65 @@ def sock_dir():
                 tmp = subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True,
                                      text=True).stdout.strip()
             base = os.path.join(tmp or "/tmp", "zellij-%d" % os.getuid())
-        _SOCKDIR = os.path.join(base, zellij_version())
+        _SOCKDIR = os.path.join(base, era_dir())
     return _SOCKDIR
 
 
-def server_id(name):
+def server_id(name, ids=None):
     """The running server's identity: its socket's birth time (a resurrection makes a new one)."""
     try:
-        st = os.stat(os.path.join(sock_dir(), name))
+        st = os.stat(os.path.join(sock_dir(), session_key(name, ids)))
     except OSError:
         return None
     return int(getattr(st, "st_birthtime", st.st_ctime))
 
 
 def info_root():
-    return os.path.join(CACHE, zellij_version(), "session_info")
+    return os.path.join(CACHE, era_dir(), "session_info")
+
+
+_SERVERS = {}
+
+
+def server_running(key):
+    """Whether a zellij server serves the socket `key`. zellij 0.46 writes a session's metadata
+    only when something changes, so its age says nothing; the server process does. Its pid is
+    remembered, and looking at it again costs a signal 0."""
+    path = os.path.join(sock_dir(), key)
+    pid = _SERVERS.get(path)
+    if pid:
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            _SERVERS.pop(path, None)
+    for spid, p in ps_table().items():
+        a = p["args"].split()
+        if len(a) >= 3 and os.path.basename(a[0]) == "zellij" and a[1] == "--server" and a[2] == path:
+            _SERVERS[path] = spid
+            return True
+    return False
 
 
 def live_names():
     now, out = time.time(), []
+    ids = session_ids()
+    names = {key: name for name, key in ids.items()}
     for d in glob.glob(os.path.join(info_root(), "*")):
-        name = os.path.basename(d)
+        key = os.path.basename(d)
+        name = names.get(key, key)
+        if ONLY and name not in ONLY:
+            continue
         try:
             fresh = now - os.path.getmtime(os.path.join(d, "session-metadata.kdl")) < 10
         except OSError:
             continue
-        if not fresh or server_id(name) is None or (ONLY and name not in ONLY):
+        if ids or version_tuple() >= (0, 46, 0):
+            fresh = server_id(name, ids) is not None and server_running(key)
+        if not fresh or server_id(name, ids) is None:
             continue
-        # a session can belong to another instance (the tests run theirs): it says so in a
-        # file beside zellij's own session files
         try:
-            with open(os.path.join(d, OWNER_FILE)) as f:
+            with open(owner_path(name)) as f:
                 if os.path.realpath(f.read().strip()) != os.path.realpath(STATE):
                     continue
         except OSError:
@@ -920,7 +1024,7 @@ def signature(ltext, mtext):
 
 
 def read_view(name):
-    d = os.path.join(info_root(), name)
+    d = session_dir(name)
     with open(os.path.join(d, "session-layout.kdl")) as f:
         ltext = f.read()
     with open(os.path.join(d, "session-metadata.kdl")) as f:
@@ -1002,18 +1106,19 @@ def abs_cwd(view, cwd):
 def launch_for(cmd, args, entry, cwd):
     """How to start a closed pane again: Claude resumes its conversation, other commands wait
     for Enter, a shell is a shell."""
-    base = os.path.basename(cmd) if cmd else None
-    if entry or base == "claude":
+    own = claude_argv(cmd, args)
+    if entry or own is not None:
         sid = (entry or {}).get("session_id")
         if not sid:
             m = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("--resume", "-r")]
             sid = m[0] if m else None
-        a = clean_args(args) if base == "claude" else []
-        command = cmd if base == "claude" else "claude"
+        a = clean_args(own) if own is not None else []
+        command = cmd if os.path.basename(cmd or "") == "claude" else "claude"
         if sid and transcript_exists(sid):
             return {"command": command, "args": memory_args(a, sid) + ["--resume", sid], "sid": sid,
                     "cwd": transcript_cwd(sid) or cwd}
         return {"command": command, "args": a, "cwd": cwd}
+    base = os.path.basename(cmd) if cmd else None
     if base is None or base in SHELLS:
         return {"command": None, "args": [], "cwd": cwd}
     return {"command": cmd, "args": args, "cwd": cwd, "suspended": True}
@@ -1322,7 +1427,7 @@ def session_of_server(pid):
             servers[spid] = {"bound": os.path.basename(a[2]), "sockdir": os.path.dirname(a[2]),
                              "lstart": p["lstart"], "epoch": epoch(p["lstart"])}
     live, _ = zellij_sessions()
-    return resolve_names(servers, live).get(pid)
+    return resolve_names(servers, live, session_ids()).get(pid)
 
 
 def reopen(what, name):
@@ -1410,7 +1515,7 @@ def revive(name, srv, force=False):
         for k, leaf in enumerate(tab_leaves(t["node"])):
             e = places.get((t["index"], t["name"], k))
             p = view["panes"].get(ids.get(id(leaf)))
-            if e and p and p["held"] and os.path.basename(leaf.prop("command") or "") == "claude" \
+            if e and p and p["held"] and is_claude_leaf(leaf) \
                     and not resume_id(leaf) and transcript_exists(e["session_id"]):
                 targets[k] = e
         if targets:
@@ -1506,7 +1611,7 @@ def tick(name, state):
     if st is None or st["srv"] != srv:
         st = state[name] = {"srv": srv, "sig": None, "meta": None, "base": None, "copied": 0,
                             "entries": {}, "revive": False, "revive_at": 0, "revive_note": None}
-    d = os.path.join(info_root(), name)
+    d = session_dir(name)
     with open(os.path.join(d, "session-metadata.kdl")) as f:
         mtext = f.read()
     try:
@@ -2684,14 +2789,15 @@ def ui_tick(name, st, pool, force=False):
     """Works out what a session's bars should show and sends it when it changed."""
     now = time.time()
     ui = st.setdefault("ui", {"sent": None, "sent_at": 0, "dirs": {}, "seen": {}})
-    with open(os.path.join(info_root(), name, "session-metadata.kdl")) as f:
+    d = session_dir(name)
+    with open(os.path.join(d, "session-metadata.kdl")) as f:
         mtext = f.read()
     meta = meta_state(mtext)
     if not meta["tabs"]:
         return
     view = st.get("base")
     try:
-        age = now - os.path.getmtime(os.path.join(info_root(), name, "session-layout.kdl"))
+        age = now - os.path.getmtime(os.path.join(d, "session-layout.kdl"))
     except OSError:
         age = None
     if view is None and age is None and "dumped" not in ui:
