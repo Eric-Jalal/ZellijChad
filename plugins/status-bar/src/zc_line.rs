@@ -1,29 +1,31 @@
-//! zc: the zellij-claude look of the one-line status bar, after NvChad's statusline.
+//! The one-line ZellijChad status bar, after NvChad's statusline.
 //!
 //! ```text
-//!  NORMAL  api   main ↑2 +3 ~1   #128 ✓        Ctrl g lock  p pane  t tab …  │ Alt n new …   memory on
-//!  PANE  n new  ←↓↑→ move  x close  u reopen  g git  m memory …                                 memory on
+//!  NORMAL  api  ✦ working   main ↑2 +3 ~1   #128 ✓      Ctrl g lock  p pane  t tab …  │ Alt n new …   memory on
+//!  PANE  n new  ←↓↑→ move  x close  u reopen  g git  m memory …                                       memory on
 //! ```
 //!
-//! The mode is a coloured block, the focused pane's folder sits beside it, then what the host
-//! knows about that pane (branch, changes, pull request: `zc_ui::PaneUi`). The key hints are flat
-//! text. When the line is too narrow the least important pieces go first.
+//! The mode is a coloured block, the focused pane's folder sits beside it, then what its agent is
+//! doing (zellij's attention state, `zc_ui::Agent`) and what the host knows about the pane
+//! (branch, changes, pull request: `zc_ui::PaneUi`). The key hints are flat text. When the line
+//! is too narrow the least important pieces go first.
 use std::collections::BTreeSet;
 use zellij_tile::prelude::actions::Action;
 use zellij_tile::prelude::*;
 
-use zc_ui::{clip, Color, Icons, Line, PaneUi, Span, Theme};
+use zc_ui::{clip, Agent, Color, Icons, Line, PaneUi, Span, Theme};
 
-use crate::first_line::KeyAction;
-use crate::one_line_ui::{
-    base_mode_locked_mode_indicators, base_mode_normal_mode_indicators, get_keys_and_hints,
+use crate::keys::{
+    action_key, base_mode_locked_mode_indicators, base_mode_normal_mode_indicators,
+    get_keys_and_hints, pipe_direct_key, KeyAction,
 };
-use crate::{action_key, pipe_direct_key};
 
 pub struct View<'a> {
     pub mode: &'a ModeInfo,
     pub tab: Option<&'a TabInfo>,
     pub pane: Option<&'a PaneUi>,
+    /// what the agent in the focused pane is doing, when it tells (zellij 0.46+)
+    pub agent: Option<Agent>,
     pub alerts: &'a [Span],
     pub icons: Icons,
     pub cols: usize,
@@ -64,6 +66,7 @@ fn mode_name(mode: InputMode) -> &'static str {
         InputMode::EnterSearch | InputMode::Search => "SEARCH",
         InputMode::RenameTab => "RENAME TAB",
         InputMode::RenamePane => "RENAME PANE",
+        InputMode::RenameSession => "RENAME SESSION",
         InputMode::Session => "SESSION",
         InputMode::Tmux => "TMUX",
         InputMode::Prompt => "PROMPT",
@@ -167,7 +170,14 @@ fn quick_group(v: &View, with_focus: bool) -> Group {
     };
     let mut found: Vec<(Vec<KeyWithModifier>, &str, &str)> = vec![];
     if let Some(key) = prefer(
-        action_key(&binds, &[Action::NewPane(None, None, false)]),
+        action_key(
+            &binds,
+            &[Action::NewPane {
+                direction: None,
+                pane_name: None,
+                start_suppressed: false,
+            }],
+        ),
         BareKey::Char('n'),
     ) {
         found.push((vec![key], "new pane", "new"));
@@ -178,10 +188,10 @@ fn quick_group(v: &View, with_focus: bool) -> Group {
         .unwrap_or(false);
     if with_focus && several_panes {
         let arrows = [
-            (Action::MoveFocusOrTab(Direction::Left), BareKey::Left),
-            (Action::MoveFocus(Direction::Down), BareKey::Down),
-            (Action::MoveFocus(Direction::Up), BareKey::Up),
-            (Action::MoveFocusOrTab(Direction::Right), BareKey::Right),
+            (Action::MoveFocusOrTab { direction: Direction::Left }, BareKey::Left),
+            (Action::MoveFocus { direction: Direction::Down }, BareKey::Down),
+            (Action::MoveFocus { direction: Direction::Up }, BareKey::Up),
+            (Action::MoveFocusOrTab { direction: Direction::Right }, BareKey::Right),
         ];
         let keys: Vec<KeyWithModifier> = arrows
             .iter()
@@ -336,7 +346,10 @@ fn module_line(icon: &str, text: &str, colour: Color, v: &View, theme: &Theme) -
         line.push(&format!(" {} ", text), colour, theme.raised, false);
         return line;
     }
-    line.push(v.icons.open(), colour, theme.bar, false);
+    match v.icons.open() {
+        "" => line.push(" ", theme.bar, theme.bar, false),
+        open => line.push(open, colour, theme.bar, false),
+    };
     line.push(&format!(" {} ", icon), theme.bar, colour, false);
     line.push(&format!(" {} ", text), theme.fg, theme.raised, false);
     line
@@ -352,8 +365,22 @@ struct Piece {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Dir,
+    Agent,
     Left,
     Right,
+}
+
+/// `✦ working`, `🔔 needs approval` ...: the agent's state in its own colour.
+fn agent_line(agent: &Agent, v: &View, theme: &Theme) -> Line {
+    let colour = theme.status(agent.status);
+    let glyph = agent.glyph(v.icons);
+    let mut line = Line::new();
+    line.push(" ", theme.bar, theme.bar, false);
+    if !glyph.is_empty() {
+        line.push(&format!("{} ", glyph), colour, theme.bar, false);
+    }
+    line.push(agent.label(), colour, theme.bar, agent.status == AttentionStatus::NeedsYou);
+    line
 }
 
 fn priority(p: u8) -> u8 {
@@ -374,6 +401,15 @@ fn pieces(v: &View, theme: &Theme) -> Vec<Piece> {
                 kind: Kind::Dir,
             });
         }
+    }
+    if let Some(agent) = &v.agent {
+        out.push(Piece {
+            line: agent_line(agent, v, theme),
+            priority: 1,
+            kind: Kind::Agent,
+        });
+    }
+    if let Some(pane) = v.pane {
         for span in &pane.l {
             out.push(Piece {
                 line: span_line(span, theme),
@@ -409,7 +445,7 @@ fn assemble(v: &View, theme: &Theme, kept: &[&Piece], hints: &Line) -> Option<Li
         .then(|| v.pane.map(|p| clip(&p.dir, 28)))
         .flatten();
     let mut left = mode_block(v, theme, dir.as_deref());
-    for piece in kept.iter().filter(|p| p.kind == Kind::Left) {
+    for piece in kept.iter().filter(|p| p.kind == Kind::Agent || p.kind == Kind::Left) {
         left.add(&piece.line);
     }
     let mut right = Line::new();

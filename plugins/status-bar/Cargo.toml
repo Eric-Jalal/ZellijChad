@@ -1,19 +1,10 @@
 [package]
 name = "status-bar"
-version = "0.42.2-zc2"
+version = "0.46.1-zc3"
 edition = "2021"
 license = "MIT"
-description = "zellij 0.42.2 status-bar in the zellij-claude look: mode block, the focused pane's branch and pull request, flat key hints (fork of zellij-org/zellij default-plugins/status-bar)"
+description = "The ZellijChad status bar for zellij 0.46: mode block, the focused pane's folder, agent state, branch and pull request, flat key hints"
 
 [dependencies]
-colored = "2"
-ansi_term = "0.12"
-lazy_static = "1.4.0"
-rand = "0.8.4"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-thiserror = "1.0.30"
-unicode-width = "0.1.8"
-zellij-tile = "=0.42.2"
-zellij-tile-utils = "=0.42.2"
+zellij-tile = "=0.46.1"
 zc-ui = { path = "../zc-ui" }

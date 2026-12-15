@@ -1,10 +1,10 @@
 [package]
 name = "zc-helper"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
-description = "Background zellij plugin: runs zellij-claude for its keys (reopen, the pane menu, memory) and keeps its watcher alive"
+description = "Background zellij plugin: runs zchad for its keys (reopen, the pane menu, memory) and keeps its watcher alive"
 
 [dependencies]
-zellij-tile = "=0.42.2"
+zellij-tile = "=0.46.1"
 zc-ui = { path = "../zc-ui" }

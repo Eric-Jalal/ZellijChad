@@ -1,11 +1,10 @@
 [package]
 name = "tab-bar"
-version = "0.42.2-zc1"
+version = "0.46.1-zc2"
 edition = "2021"
 license = "MIT"
-description = "zellij 0.42.2 tab-bar in the zellij-claude look: flat numbered tabs with marks for what needs attention (fork of zellij-org/zellij default-plugins/tab-bar)"
+description = "The ZellijChad tab bar for zellij 0.46: numbered tabs with what needs attention in each, the session in the mode's colour (started as a fork of zellij-org/zellij default-plugins/tab-bar)"
 
 [dependencies]
-unicode-width = "0.1.8"
-zellij-tile = "=0.42.2"
+zellij-tile = "=0.46.1"
 zc-ui = { path = "../zc-ui" }
