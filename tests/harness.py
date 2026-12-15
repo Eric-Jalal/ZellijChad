@@ -26,14 +26,66 @@ def load_zc():
     return zc
 
 
+def quiet_options():
+    """Config lines that keep zellij's first-run screens out of a test session's way."""
+    lines = ["show_release_notes false", "show_startup_tips false"]
+    out = subprocess.run(["zellij", "--version"], capture_output=True, text=True).stdout.split()
+    version = tuple(int(x) for x in re.findall(r"\d+", out[-1])[:3]) if out else (0, 0, 0)
+    if version >= (0, 46, 0):
+        # the desktop setup screen and the session card are floating panes that take the focus
+        lines += ["show_setup_screen false", 'startup_card "never"']
+    return "\n".join(lines) + "\n"
+
+
+# zellij 0.46 asks the terminal things pyte does not know: kitty graphics (APC), a DCS string,
+# the kitty keyboard flags (CSI > u), private status reports (CSI ? n). pyte would print the
+# strings as text and fail on the rest, so they are taken out before it sees them.
+QUERIES = re.compile(rb"\x1b[_P][^\x1b]*\x1b\\|\x1b\[[<=>][0-9;]*[A-Za-z]|\x1b\[\?[0-9;]*n")
+
+
 def clean_env(extra=None):
-    """The environment without the zellij session the tests may be run from; `extra` on top
-    (ZELLIJ_CLAUDE_STATE and friends give the session its own zchad)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("ZELLIJ")}
+    """The environment without the zellij session the tests may be run from; `extra` on top.
+    ZELLIJ_CLAUDE_STATE and friends stay (they give the session its own zchad, see own()), and so
+    does ZELLIJ_SOCKET_DIR: it keeps the tests' sessions apart from others (a second zellij
+    version, for one)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ZELLIJ")
+           or k.startswith("ZELLIJ_CLAUDE_") or k == "ZELLIJ_SOCKET_DIR"}
     env["TERM"] = "xterm-256color"
     env["COLORTERM"] = "truecolor"
     env.update(extra or {})
     return env
+
+
+def reap(pid, fd, secs=5):
+    """Kills a client and waits for it, reading what it still writes meanwhile: a zellij 0.46
+    client killed while its terminal is full cannot finish exiting until someone reads it."""
+    try:
+        os.kill(pid, 9)
+    except OSError:
+        return
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                return
+        except ChildProcessError:
+            return
+        r, _, _ = select.select([fd], [], [], 0.05)
+        if r:
+            try:
+                os.read(fd, 65536)
+            except OSError:
+                time.sleep(0.05)
+
+
+def claim(name, env):
+    """With its own zchad (ZELLIJ_CLAUDE_STATE in env) a test session says so beside zellij's
+    session files, and the real watcher leaves it alone."""
+    if env.get("ZELLIJ_CLAUDE_STATE"):
+        owner = load_zc().owner_path(name)
+        os.makedirs(os.path.dirname(owner), exist_ok=True)
+        with open(owner, "w") as f:
+            f.write(env["ZELLIJ_CLAUDE_STATE"])
 
 
 class Client:
@@ -50,12 +102,7 @@ class Client:
             self.stream = pyte.ByteStream(self.screen)
         except ImportError:
             pass
-        if self.env.get("ZELLIJ_CLAUDE_STATE"):
-            # the session belongs to the test's own zchad: the real watcher leaves it alone
-            info = os.path.join(load_zc().info_root(), name)
-            os.makedirs(info, exist_ok=True)
-            with open(os.path.join(info, "zellij-claude-owner"), "w") as f:
-                f.write(self.env["ZELLIJ_CLAUDE_STATE"])
+        claim(name, self.env)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(cwd or os.path.expanduser("~"))
@@ -75,8 +122,12 @@ class Client:
                 except OSError:
                     return
         if self.stream is not None and self.fed < len(self.out):
-            self.stream.feed(bytes(self.out[self.fed:]))
-            self.fed = len(self.out)
+            chunk = bytes(self.out[self.fed:])
+            opened = max(chunk.rfind(b"\x1b_"), chunk.rfind(b"\x1bP"))
+            if opened >= 0 and chunk.find(b"\x1b\\", opened) < 0:
+                chunk = chunk[:opened]  # the rest of it comes with the next read
+            self.stream.feed(QUERIES.sub(b"", chunk))
+            self.fed += len(chunk)
 
     def key(self, data, wait=0.4):
         self.mark = len(self.out)
@@ -85,6 +136,7 @@ class Client:
 
     def text(self, since=None):
         s = self.out[self.mark if since is None else since:].decode("utf-8", "replace")
+        s = re.sub(r"\x1b[_P][^\x1b]*\x1b\\", "", s)
         s = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", s)
         return re.sub(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "", s)
 
@@ -168,10 +220,7 @@ class Client:
         return path
 
     def close(self, delete=True):
-        try:
-            os.kill(self.pid, 9)
-        except OSError:
-            pass
+        reap(self.pid, self.fd)
         if delete:
             for cmd in ("kill-session", "delete-session"):
                 subprocess.run(["zellij", cmd, self.name], capture_output=True, env=self.env)

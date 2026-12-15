@@ -5,6 +5,9 @@
   - Ctrl p u, Ctrl t u and Alt u bring them back, the helper plugin never shows up on screen.
 
 usage: tests/e2e_reopen.py [--config CONFIG.kdl]   (a config with the ZellijChad snippet)
+
+With ZELLIJ_CLAUDE_STATE (and ZELLIJ_CLAUDE_BIN, ZELLIJ_CLAUDE_ONLY) set, the session gets a zchad
+of its own beside the real one.
 """
 import argparse, fcntl, importlib.machinery, importlib.util, json, os, pty, re, resource, select
 import struct, subprocess, sys, tempfile, termios, time
@@ -22,8 +25,15 @@ spec = importlib.util.spec_from_loader("zc", loader)
 zc = importlib.util.module_from_spec(spec)
 loader.exec_module(zc)
 
-env = {k: v for k, v in os.environ.items() if not k.startswith("ZELLIJ")}
-env["TERM"] = "xterm-256color"
+sys.path.insert(0, HERE)
+import harness  # noqa: E402
+
+env = harness.clean_env()
+harness.claim(NAME, env)
+if os.environ.get("ZELLIJ_CLAUDE_CONFIG") and not os.path.exists(os.environ["ZELLIJ_CLAUDE_CONFIG"]):
+    # a test instance of its own: nothing leaves the machine (no pull request lookups, no fetches)
+    with open(os.environ["ZELLIJ_CLAUDE_CONFIG"], "w") as f:
+        f.write("[git]\nfetch = off\n[remotes]\n* = pr=off fetch=off\n")
 out = bytearray()
 results = []
 
@@ -98,7 +108,7 @@ key(fd, b"\x10", 1.0)  # Ctrl p
 txt = screen_text(mark)
 check("pane-mode bar shows u reopen", "u reopen" in txt.lower(), txt[-800:])
 key(fd, b"\x1b", 0.8)  # Esc back to normal
-meta = open(os.path.join(zc.info_root(), NAME, "session-metadata.kdl")).read()
+meta = open(os.path.join(zc.session_dir(NAME), "session-metadata.kdl")).read()
 blocks = [b for b in meta.split("    pane {") if 'plugin_url "zc-helper"' in b]
 check("no helper pane on screen", all("is_suppressed true" in b for b in blocks), blocks)
 pump(fd, 2)
@@ -131,7 +141,8 @@ key(fd, b"\x14", 0.4)
 key(fd, b"u", 4.0)
 check("Ctrl t u reopened the tab in place", shape() == before and not closed(), (before, shape(), closed()))
 lay = za("dump-layout").stdout
-check("reopened tab keeps the split and cwd", re.search(r'tab name="t2"[\s\S]*split_direction="vertical"[\s\S]*cwd="/usr/lib"', lay) is not None)
+# zellij 0.46 writes a pane's directory relative to the session's (cwd="usr/lib" under cwd "/")
+check("reopened tab keeps the split and cwd", re.search(r'tab name="t2"[\s\S]*split_direction="vertical"[\s\S]*cwd="/?usr/lib"', lay) is not None)
 
 # Alt u: whatever was closed last
 za("new-pane", "--cwd", "/usr/bin")
@@ -152,19 +163,33 @@ key(fd, b"\x10", 0.4)
 key(fd, b"u", 4.0)
 check("closing a tab's last pane, Ctrl p u brings the tab back", shape() == before, (before, shape()))
 
-meta = open(os.path.join(zc.info_root(), NAME, "session-metadata.kdl")).read()
+meta = open(os.path.join(zc.session_dir(NAME), "session-metadata.kdl")).read()
 blocks = [b for b in meta.split("    pane {") if 'plugin_url "zc-helper"' in b]
 check("after the keys still no visible helper pane", all("is_suppressed true" in b for b in blocks), blocks)
 print("helper instances in metadata:", len(blocks))
 # a closed shell pane comes back in its directory (zellij ignores --cwd for shells; we cd it)
 za("go-to-tab-name", "t2"); pump(fd, 1)
-za("move-focus", "right"); pump(fd, 0.5)
+
+
+def focused_cwd():
+    lay = za("dump-layout").stdout
+    tab = lay[lay.find('tab name="t2"'):]
+    tab = tab[:min(i for i in (tab.find("\n    tab ", 1), tab.find("new_tab_template"), len(tab)) if i > 0)]
+    m = re.search(r'pane cwd="([^"]*)"[^\n{]*focus=true', tab)
+    return m.group(1) if m else None
+
+
+# where zellij puts a new pane differs between versions: walk to the /usr/lib one
+for direction in ["right", "up", "left", "down", "right", "up"]:
+    if (focused_cwd() or "").rstrip("/").endswith("usr/lib"):
+        break
+    za("move-focus", direction); pump(fd, 0.4)
 za("close-pane"); pump(fd, 2.5)
 c = closed()
 check("closed shell pane remembered its directory", c and c[-1]["cwd"] == "/usr/lib", c[-1:])
 key(fd, b"\x10", 0.4); key(fd, b"u", 4.0)
 import subprocess as sp
-srvs = [l.split()[0] for l in sp.run(["ps","-axo","pid,command"],capture_output=True,text=True).stdout.splitlines() if l.rstrip().endswith("/" + NAME) and "--server" in l]
+srvs = [l.split()[0] for l in sp.run(["ps","-axo","pid,command"],capture_output=True,text=True).stdout.splitlines() if l.rstrip().endswith("/" + zc.session_key(NAME)) and "--server" in l]
 cwds = []
 for l in sp.run(["ps","-axo","pid,ppid,command"],capture_output=True,text=True).stdout.splitlines():
     f = l.split()

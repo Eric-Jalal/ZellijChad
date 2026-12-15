@@ -19,7 +19,7 @@ import argparse, json, os, re, stat, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from harness import Client, ZC_PATH, load_zc  # noqa: E402
+from harness import Client, ZC_PATH, load_zc, quiet_options  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--dev", action="store_true")
@@ -69,7 +69,7 @@ def zellij_config():
     cfg = os.path.join(WORK, "config.kdl")
     with open(cfg, "w") as f:
         f.write(subprocess.run(["zellij", "setup", "--dump-config"], capture_output=True, text=True).stdout)
-        f.write('show_release_notes false\nshow_startup_tips false\ntheme "catppuccin-mocha"\n')
+        f.write(quiet_options() + 'theme "catppuccin-mocha"\n')
     subprocess.run([sys.executable, os.path.join(HERE, "..", "install", "patch_config.py"), cfg,
                     "--plugins", plugins], check=True)
     subprocess.run([sys.executable, os.path.join(HERE, "..", "install", "permissions.py"), "add",

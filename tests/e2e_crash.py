@@ -28,8 +28,15 @@ loader.exec_module(zc)
 WORK = tempfile.mkdtemp(prefix="zc-crash-")
 FAKEBIN, FLOG = os.path.join(WORK, "bin"), os.path.join(WORK, "fake-claude.log")
 PROJ = os.path.expanduser("~/.claude/projects/-zc-crash-test")
-clean = {k: v for k, v in os.environ.items() if not k.startswith("ZELLIJ")}
-clean["TERM"] = "xterm-256color"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness  # noqa: E402
+
+clean = harness.clean_env()
+harness.claim(NAME, clean)
+if os.environ.get("ZELLIJ_CLAUDE_CONFIG") and not os.path.exists(os.environ["ZELLIJ_CLAUDE_CONFIG"]):
+    # a test instance of its own: nothing leaves the machine (no pull request lookups, no fetches)
+    with open(os.environ["ZELLIJ_CLAUDE_CONFIG"], "w") as f:
+        f.write("[git]\nfetch = off\n[remotes]\n* = pr=off fetch=off\n")
 fake = dict(clean, PATH=FAKEBIN + ":" + clean["PATH"])   # the session's panes find the fake
 results, client, fd = [], None, None
 
@@ -76,7 +83,7 @@ def fake_runs():
 
 def server():
     """(pid, lstart) of this session's server, found by its socket path."""
-    sock = os.path.join(zc.sock_dir(), NAME)
+    sock = os.path.join(zc.sock_dir(), zc.session_key(NAME))
     for pid, p in zc.ps_table().items():
         a = p["args"].split()
         if len(a) >= 3 and a[1] == "--server" and a[2] == sock:
@@ -103,7 +110,7 @@ def claude_tab(tab, cwd):
     with open(os.path.join(PROJ, sid + ".jsonl"), "w") as f:
         f.write(json.dumps({"type": "user", "cwd": cwd}) + "\n")
     pump(2)
-    meta = zc.meta_state(open(os.path.join(zc.info_root(), NAME, "session-metadata.kdl")).read())
+    meta = zc.meta_state(open(os.path.join(zc.session_dir(NAME), "session-metadata.kdl")).read())
     pid = [p for p, v in meta["panes"].items() if v["tab_name"] == tab and "claude" in (v["command"] or "")]
     check("the Claude pane of %s is in the metadata" % tab, len(pid) == 1, meta["panes"])
     known[pid[0]] = (sid, cwd)
@@ -121,13 +128,11 @@ def write_snapshot():
 
 
 def crash():
-    global client
     write_snapshot()
     spid, _ = server()
     os.kill(spid, signal.SIGKILL)
     time.sleep(1)
-    os.kill(client, signal.SIGKILL)
-    os.waitpid(client, 0)
+    harness.reap(client, fd)
     time.sleep(1)
     known.clear()
 
@@ -144,10 +149,7 @@ def resumed(sid, secs):
 
 def cleanup():
     if client:
-        try:
-            os.kill(client, signal.SIGKILL)
-        except OSError:
-            pass
+        harness.reap(client, fd)
     subprocess.run(["zellij", "kill-session", NAME], capture_output=True, env=clean)
     subprocess.run(["zellij", "delete-session", NAME], capture_output=True, env=clean)
     for d in (PROJ, os.path.join(zc.COPIES, NAME), os.path.join(zc.GENS, NAME)):
@@ -166,7 +168,8 @@ sid=""; prev=""
 for a in "$@"; do [[ $prev == --resume ]] && sid=$a; prev=$a; done
 [[ -z $sid ]] && sid=$(uuidgen | tr A-Z a-z)
 echo "$$ $sid $PWD :: $*" >> %s
-exec /bin/sleep 999999
+# keep the name: zellij 0.46 saves the argv of what runs in the pane, as it would for Claude
+exec -a claude /bin/sleep 999999
 """ % FLOG
 
 try:
@@ -193,7 +196,7 @@ try:
 
     # 2) the server dies again; the session comes back through sync: the fix resumes at once
     pump(3)
-    meta = zc.meta_state(open(os.path.join(zc.info_root(), NAME, "session-metadata.kdl")).read())
+    meta = zc.meta_state(open(os.path.join(zc.session_dir(NAME), "session-metadata.kdl")).read())
     for p, v in meta["panes"].items():
         if v["tab_name"] == "cl" and "claude" in (v["command"] or ""):
             known[p] = (sid1, "/usr/share")
@@ -204,7 +207,7 @@ try:
     client, fd = attach()
     pwd = resumed(sid2, 15)
     check("through sync the Claude pane resumed with --resume at once", pwd == "/usr/bin", pwd)
-    lay = open(os.path.join(zc.info_root(), NAME, "session-layout.kdl")).read().split("new_tab_template")[0]
+    lay = open(os.path.join(zc.session_dir(NAME), "session-layout.kdl")).read().split("new_tab_template")[0]
     check("the resurrected layout uses the status bar with the reopen shortcuts",
           "zellij:status-bar" not in lay or not os.path.exists(zc.STATUS_BAR))
 finally:
