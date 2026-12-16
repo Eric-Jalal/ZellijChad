@@ -172,7 +172,7 @@ try:
     sh(seed, "git", "push", "-q", "origin", "HEAD:main")
     tip = sh(repo, "git", "rev-parse", "HEAD")
     check("conflict: the status bar says so", wait_for(r"conflicts with main", bar, 30), bar())
-    check("conflict: a mark on the tab", wait_for("\uf071", top, 10), top())
+    check("conflict: a mark on the tab", wait_for("\uf40c", top, 10), top())
     c.pump(6)
     check("conflict: the branch is untouched", sh(repo, "git", "rev-parse", "HEAD") == tip
           and sh(repo, "git", "status", "--porcelain") == "")
