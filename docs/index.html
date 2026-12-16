@@ -1,468 +1,842 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-edges="flat">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZellijChad: a zellij status bar that knows git</title>
-<meta name="description" content="A status bar and tab bar for zellij that show the branch, how far it is behind main, the pull request and its checks, and what every Claude Code session is doing: working, waiting for your approval, done. Keeps branches up to date when that is safe.">
+<title>ZellijChad: zellij bars that know git and your agents</title>
+<meta name="description" content="A status bar and a tab bar for zellij that show the branch, how far it is behind main, the pull request and its checks, and what every Claude Code agent is doing: working, waiting for your approval, done. Plugins for stock zellij 0.46, not a fork.">
+<link rel="canonical" href="https://zellijchad.dev/">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#11111b">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#181825">
 <meta property="og:type" content="website">
-<meta property="og:title" content="ZellijChad: a zellij status bar that knows git">
+<meta property="og:url" content="https://zellijchad.dev/">
+<meta property="og:title" content="ZellijChad: zellij bars that know git and your agents">
 <meta property="og:description" content="Branch, pull request, conflict forecast and what every Claude Code agent is doing, in zellij's bars. Plugins for stock zellij 0.46, not a fork.">
-<meta property="og:image" content="https://eric-jalal.github.io/ZellijChad/hero.png">
+<meta property="og:image" content="https://zellijchad.dev/hero.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>
+try {
+  var t = localStorage.getItem('zc-theme'), e = localStorage.getItem('zc-edges');
+  if (t) document.documentElement.setAttribute('data-theme', t);
+  if (e) document.documentElement.setAttribute('data-edges', e);
+} catch (err) {}
+</script>
 <style>
-:root{
-  --bg:#11111b; --surface:#181825; --raised:#1e1e2e; --line:#313244;
-  --text:#cdd6f4; --muted:#a6adc8; --faint:#7f849c;
-  --blue:#89b4fa; --green:#a6e3a1; --mauve:#cba6f7; --peach:#fab387; --red:#f38ba8; --yellow:#f9e2af; --teal:#94e2d5;
-  --accent:var(--blue); --on-accent:#11111b;
-  --shadow:0 24px 60px -24px rgba(0,0,0,.7);
-  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono",monospace;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+/* themes: the same four colour sets zellij ships; the bars on this page follow them like the real ones do */
+:root,:root[data-theme="mocha"]{
+  --bg:#1e1e2e;--mantle:#181825;--crust:#11111b;--raised:#313244;--frame:#45475a;
+  --text:#cdd6f4;--muted:#a6adc8;--faint:#8a8fa8;
+  --blue:#89b4fa;--green:#a6e3a1;--mauve:#cba6f7;--peach:#fab387;--red:#f38ba8;--yellow:#f9e2af;--teal:#94e2d5;--sky:#89dceb;
+  --on:#11111b;color-scheme:dark}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme]){
+    --bg:#eff1f5;--mantle:#e6e9ef;--crust:#dce0e8;--raised:#ccd0da;--frame:#acb0be;
+    --text:#4c4f69;--muted:#5c5f77;--faint:#666980;
+    --blue:#1858d0;--green:#287a1d;--mauve:#7a33d6;--peach:#a8440a;--red:#c20e35;--yellow:#7a5400;--teal:#127078;--sky:#0a6c99;
+    --on:#ffffff;color-scheme:light}
 }
-@media (prefers-color-scheme: light){
-  :root{
-    --bg:#eff1f5; --surface:#e6e9ef; --raised:#ffffff; --line:#ccd0da;
-    --text:#2e3047; --muted:#5c5f77; --faint:#7c7f93;
-    --blue:#1e66f5; --green:#2f8f24; --mauve:#8839ef; --peach:#d05a06; --red:#d20f39; --yellow:#a86a05; --teal:#179299;
-    --on-accent:#ffffff;
-    --shadow:0 24px 60px -28px rgba(30,40,80,.35);
-  }
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);overflow-x:hidden}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
-code,kbd,pre,.term{font-family:var(--mono);font-variant-ligatures:none}
-code{font-size:.9em;background:var(--surface);padding:.1em .4em;border-radius:5px;white-space:nowrap}
-kbd{font-size:.82em;background:var(--raised);border-radius:5px;padding:.15em .5em;box-shadow:0 0 0 1px var(--line),0 2px 0 var(--line);white-space:nowrap}
-.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
-@media (min-width:700px){.wrap{padding:0 28px}}
+:root[data-theme="latte"]{
+  --bg:#eff1f5;--mantle:#e6e9ef;--crust:#dce0e8;--raised:#ccd0da;--frame:#acb0be;
+  --text:#4c4f69;--muted:#5c5f77;--faint:#666980;
+  --blue:#1858d0;--green:#287a1d;--mauve:#7a33d6;--peach:#a8440a;--red:#c20e35;--yellow:#7a5400;--teal:#127078;--sky:#0a6c99;
+  --on:#ffffff;color-scheme:light}
+:root[data-theme="tokyo-night"]{
+  --bg:#1a1b26;--mantle:#16161e;--crust:#12121a;--raised:#292e42;--frame:#3b4261;
+  --text:#c0caf5;--muted:#a9b1d6;--faint:#8189b3;
+  --blue:#7aa2f7;--green:#9ece6a;--mauve:#bb9af7;--peach:#ff9e64;--red:#f7768e;--yellow:#e0af68;--teal:#73daca;--sky:#7dcfff;
+  --on:#16161e;color-scheme:dark}
+:root[data-theme="gruvbox"]{
+  --bg:#282828;--mantle:#1d2021;--crust:#161819;--raised:#3c3836;--frame:#504945;
+  --text:#ebdbb2;--muted:#d5c4a1;--faint:#a89984;
+  --blue:#83a598;--green:#b8bb26;--mauve:#d3869b;--peach:#fe8019;--red:#fb6a55;--yellow:#fabd2f;--teal:#8ec07c;--sky:#83a598;
+  --on:#1d2021;color-scheme:dark}
+:root{--mode:var(--blue);--focus:var(--green);
+  --mono:"Berkeley Mono","JetBrains Mono","Iosevka",ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,"Liberation Mono",monospace}
+:root[data-mode="locked"]{--mode:var(--red)}
+:root[data-mode="cmd"]{--mode:var(--mauve)}
 
-/* nav */
-nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-nav .wrap{display:flex;align-items:center;gap:18px;height:58px}
-.brand{display:flex;align-items:center;gap:10px;font:700 17px var(--mono);color:var(--text)}
-.brand:hover{text-decoration:none}
-.brand svg{width:26px;height:26px;display:block}
-.brand b{color:var(--accent);font-weight:700}
-nav .links{margin-left:auto;display:flex;gap:20px;font-size:14.5px}
-nav .links a{color:var(--muted)}
-nav .links a:hover{color:var(--text);text-decoration:none}
-nav .links a.gh{color:var(--text)}
-@media (max-width:640px){nav .links a:not(.gh):not(.keep){display:none}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:46px;scroll-padding-bottom:40px}
+body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.65 var(--mono);font-variant-ligatures:none;padding-bottom:34px;overflow-x:hidden}
+@media (max-width:600px){body{font-size:13.5px}}
+a{color:var(--blue);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--blue) 35%,transparent);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+::selection{background:var(--blue);color:var(--on)}
+:focus-visible{outline:2px solid var(--mode);outline-offset:2px}
+h1,h2,h3{font:inherit;margin:0}
+p{margin:0 0 12px}
+svg.i{width:1em;height:1em;flex:none;vertical-align:-.12em}
+kbd{font:inherit;font-size:.86em;padding:0 .45em;border:1px solid var(--frame);border-bottom-width:2px;border-radius:4px;color:var(--text);background:var(--mantle);white-space:nowrap}
+code{font:inherit;color:var(--text);background:var(--mantle);padding:0 .3em;border-radius:3px}
+.blue{color:var(--blue)}.green{color:var(--green)}.mauve{color:var(--mauve)}.peach{color:var(--peach)}.red{color:var(--red)}
+.yellow{color:var(--yellow)}.teal{color:var(--teal)}.sky{color:var(--sky)}.dim{color:var(--muted)}.faint{color:var(--faint)}.b{font-weight:700}
+.cmt{color:var(--faint)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* the tab bar: sections are tabs */
+.tabbar{position:sticky;top:0;z-index:20;display:flex;align-items:stretch;height:30px;line-height:30px;background:var(--mantle);white-space:nowrap;user-select:none}
+.blk{display:inline-flex;align-items:center;gap:7px;padding:0 12px;flex:none}
+[data-edges="round"] .blk{border-radius:0 99px 99px 0;padding-right:17px}
+[data-edges="slant"] .blk{clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);padding-right:21px}
+[data-edges="arrow"] .blk{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%);padding-right:21px}
+.tabbar .sess{background:var(--mode);color:var(--on);font-weight:700;text-decoration:none;transition:background .2s}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{display:inline-flex;align-items:center;gap:6px;padding:0 12px;color:var(--muted);text-decoration:none;flex:none}
+.tabs a b{color:var(--faint);font-weight:400}
+.tabs a:hover{color:var(--text)}
+.tabs a[aria-current="true"]{background:var(--raised);color:var(--text);font-weight:700;margin:0 4px}
+.tabs a[aria-current="true"] b{color:var(--mode)}
+.tabs .mark{display:inline-flex;color:var(--peach)}
+.tabs .mark[hidden]{display:none}
+.tools{display:flex;flex:none}
+.tools button,.tools a{font:inherit;color:var(--muted);background:none;border:0;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;text-decoration:none}
+.tools button:hover,.tools a:hover{color:var(--text)}
+@media (max-width:760px){.tools .lbl{display:none}.tabs a{padding:0 9px}.tabbar .sess span{display:none}}
+
+/* panes */
+main{max-width:1180px;margin:0 auto;padding:4px 16px 0}
+@media (min-width:700px){main{padding:6px 24px 0}}
+section{padding-top:10px}
+.rule{display:flex;align-items:center;gap:10px;color:var(--faint);margin:46px 0 4px;font-size:13px}
+.rule::after{content:"";flex:1;border-top:1px dashed var(--frame)}
+.rule b{color:var(--mode);font-weight:700}
+.split{display:grid;gap:0 14px}
+@media (min-width:1080px){.split{grid-template-columns:1fr 1fr}.split.l{grid-template-columns:1.3fr 1fr}.split.r{grid-template-columns:1fr 1.3fr}}
+.split>*{min-width:0}
+.pane{position:relative;border:1px solid var(--frame);padding:22px 22px 16px;margin-top:18px;min-width:0;transition:border-color .2s}
+@media (max-width:600px){.pane{padding:20px 14px 12px}}
+.pane>.ttl,.pane>.sz,.pane>.ft{position:absolute;padding:0 6px;background:var(--bg);line-height:1;white-space:nowrap}
+.pane>.ttl{top:-.5em;left:10px;font-weight:700;max-width:calc(100% - 104px);overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.pane>.sz{top:-7px;right:10px;color:var(--faint);font-size:12px;line-height:14px}
+.pane>.ft{bottom:-7px;left:10px;color:var(--faint);font-size:12px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+.pane.focus{border-color:var(--focus)}
+.pane.focus>.ttl{color:var(--focus)}
+.pane.ping{border-color:var(--peach)!important}
+.pane.ping>.ttl{color:var(--peach)!important}
+h2{font-size:clamp(19px,2.5vw,26px);line-height:1.3;margin:0 0 10px;font-weight:700}
+h2 .h,h3 .h{color:var(--faint);font-weight:400}
+h3{font-size:1em;font-weight:700;margin:18px 0 6px}
+.lede{color:var(--muted);max-width:74ch}
+pre{font:inherit;font-size:13.5px;line-height:1.6;margin:0 0 12px;overflow-x:auto;white-space:pre;color:var(--text);tab-size:4}
+pre.box{background:var(--mantle);padding:13px 16px;border-left:2px solid var(--frame)}
+@media (max-width:600px){pre{font-size:12px}pre.box{padding:11px 12px}}
+.fg{color:var(--text)}
+.ps{color:var(--green);user-select:none}
+.cur{display:inline-block;width:.6em;height:1.2em;vertical-align:-.25em;background:var(--text);animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+figure{margin:4px 0 12px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--frame)}
+figcaption{color:var(--faint);font-size:12.5px;margin-top:8px}
+ul.ls-list{list-style:none;padding:0;margin:0 0 12px}
+
+/* listings */
+table.ls{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0 14px}
+.ls th{text-align:left;color:var(--faint);font-weight:400;padding:0 16px 5px 0;white-space:nowrap}
+.ls td{padding:6px 16px 6px 0;vertical-align:top;border-top:1px dashed var(--frame)}
+.ls td:first-child{white-space:nowrap}
+.ls td.dim{color:var(--muted)}
+.ls td.cmd{color:var(--faint);white-space:nowrap}
+@media (max-width:820px){
+  .ls thead{display:none}
+  .ls tr{display:block;padding:7px 0;border-top:1px dashed var(--frame)}
+  .ls td{display:block;border:0;padding:1px 0}
+  .ls td:first-child{white-space:normal}
+  .ls td.cmd{white-space:normal}
+  .ls td.cmd::before{content:"instead of: ";color:var(--faint)}
+  .ls td:empty{display:none}
+}
 
 /* hero */
-header{padding:56px 0 24px;text-align:center}
-.pill{display:inline-flex;gap:8px;align-items:center;font:500 12.5px var(--mono);color:var(--muted);background:var(--surface);border-radius:99px;padding:5px 12px;margin-bottom:22px}
-.pill i{width:7px;height:7px;border-radius:50%;background:var(--green)}
-h1{font:800 clamp(40px,8vw,76px)/1.02 var(--mono);letter-spacing:-.03em;margin:0}
-h1 b{color:var(--accent)}
-.tag{font-size:clamp(19px,2.6vw,25px);font-weight:600;margin:18px auto 10px;max-width:22em}
-.sub{color:var(--muted);max-width:39em;margin:0 auto 26px}
-.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--sans);padding:11px 20px;border-radius:10px;background:var(--raised);color:var(--text);box-shadow:var(--shadow)}
-.btn:hover{text-decoration:none;filter:brightness(1.12)}
-.btn.primary{background:var(--accent);color:var(--on-accent)}
-.btn svg{width:17px;height:17px}
+.logo{font-size:clamp(4.8px,calc((100vw - 80px)/46.5),15.5px);line-height:1;margin:10px 0 18px;overflow:visible;user-select:none}
+.logo i{font-style:normal}
+.logo .z .f{color:var(--text)}
+.logo .z .s{color:var(--faint)}
+.logo .c .f{color:var(--mode);transition:color .2s}
+.logo .c .s{color:color-mix(in srgb,var(--mode) 45%,var(--bg))}
+.tag{font-size:clamp(16px,2vw,20px);font-weight:700;margin:0 0 10px;max-width:60ch}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.btn{font:inherit;display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border:1px solid var(--frame);background:var(--mantle);color:var(--text);text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--mode)}
+.btn.primary{background:var(--mode);border-color:var(--mode);color:var(--on);font-weight:700}
+.btn.primary kbd{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--on) 45%,transparent)}
+.kbonly{display:none}
+@media (hover:hover) and (pointer:fine){.kbonly{display:block}}
 
-/* the terminal: always in the catppuccin-mocha colours of the screenshots */
-.term{--t-crust:#11111b;--t-mantle:#181825;--t-base:#1e1e2e;--t-raised:#2a2b3d;--t-text:#cdd6f4;--t-dim:#8c92ac;--t-faint:#6c7086;
-  --t-blue:#89b4fa;--t-green:#a6e3a1;--t-mauve:#cba6f7;--t-peach:#fab387;--t-red:#f38ba8;--t-yellow:#f9e2af;--t-sky:#89dceb;--mode:var(--t-blue);
-  container-type:inline-size;margin:38px auto 0;max-width:1000px;text-align:left;background:var(--t-base);color:var(--t-text);
-  border-radius:12px;box-shadow:var(--shadow);overflow:hidden;font:500 13px/1.55 var(--mono)}
-.term[data-mode="pane"]{--mode:var(--t-green)}
-.term[data-mode="locked"]{--mode:var(--t-red)}
-.chrome{display:flex;align-items:center;gap:7px;padding:10px 13px;background:var(--t-crust);color:var(--t-faint);font-size:12px}
-.chrome i{width:11px;height:11px;border-radius:50%;background:#45475a}
-.chrome span{margin-left:8px}
-.bar{display:flex;align-items:stretch;height:26px;line-height:26px;background:var(--t-mantle);white-space:nowrap;overflow:hidden}
-.bar .sp{flex:1}
-.blk{position:relative;padding:0 11px;display:inline-flex;align-items:center;gap:6px}
-.blk.mode{background:var(--mode);color:var(--t-crust);font-weight:700;transition:background .25s}
-.blk.raised{background:var(--t-raised);margin-right:4px}
-.tab{padding:0 12px 0 14px;color:var(--t-dim);display:inline-flex;align-items:center;gap:6px}
-.tab b{font-weight:500;color:var(--t-faint)}
-.tab.on{background:var(--t-raised);color:var(--t-text);font-weight:700;margin:0 4px 0 6px}
-.tab.on b{color:var(--mode)}
-.s{padding:0 5px;display:inline-flex;align-items:center;gap:5px}
-.s svg,.tab svg,.blk svg{width:13px;height:13px;flex:none}
-.c-blue{color:var(--t-blue)}.c-green{color:var(--t-green)}.c-peach{color:var(--t-peach)}.c-red{color:var(--t-red)}
-.c-mauve{color:var(--t-mauve)}.c-yellow{color:var(--t-yellow)}.c-dim{color:var(--t-dim)}.c-faint{color:var(--t-faint)}.c-sky{color:var(--t-sky)}
-.strong{font-weight:700}
-.hint{padding:0 7px;color:var(--t-dim)}
-.hint b{color:var(--t-blue);font-weight:700;margin-right:5px}
-.hint.lead{color:var(--t-text);font-weight:700;padding-right:2px}
-.panes{display:grid;grid-template-columns:1.45fr 1fr;gap:8px;padding:10px 8px;min-height:232px}
-.pane{position:relative;border:1px solid var(--t-faint);border-radius:6px;padding:16px 14px 10px;min-width:0}
-.pane.focus{border-color:var(--t-green)}
-.pane h4{position:absolute;top:-10px;left:12px;margin:0;padding:0 7px;background:var(--t-base);font:700 13px var(--mono);color:var(--t-text)}
-.pane.focus h4{color:var(--t-green)}
-.pane p{margin:0 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pane .wrapok{white-space:normal}
+/* the demo: zellij in a zellij-looking page */
+.term{--dmode:var(--blue);container-type:inline-size;background:var(--crust);color:var(--text);font-size:13px;line-height:1.55;overflow:hidden;border:1px solid var(--frame);margin:6px 0 0}
+.term[data-mode="pane"]{--dmode:var(--green)}
+.term[data-mode="locked"]{--dmode:var(--red)}
+.term .bar{display:flex;align-items:stretch;height:24px;line-height:24px;background:var(--mantle);white-space:nowrap;overflow:hidden}
+.term .bar .sp{flex:1}
+.term .blk.mode{background:var(--dmode);color:var(--on);font-weight:700;transition:background .25s}
+.term .blk.raised{background:var(--raised);margin-right:4px}
+.term .tab{padding:0 12px 0 14px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.term .tab b{font-weight:400;color:var(--faint)}
+.term .tab.on{background:var(--raised);color:var(--text);font-weight:700;margin:0 4px 0 6px}
+.term .tab.on b{color:var(--dmode)}
+.term .s{padding:0 5px;display:inline-flex;align-items:center;gap:5px}
+.term .hint{padding:0 7px;color:var(--muted)}
+.term .hint b{color:var(--blue);font-weight:700;margin-right:5px}
+.term .hint.lead{color:var(--text);font-weight:700;padding-right:2px}
+.panes{display:grid;grid-template-columns:1.45fr 1fr;gap:8px;padding:12px 8px 8px;min-height:226px}
+.dp{position:relative;border:1px solid var(--frame);padding:14px 12px 8px;min-width:0}
+.dp.on{border-color:var(--green)}
+.dp h4{position:absolute;top:-.6em;left:10px;margin:0;padding:0 6px;background:var(--crust);font-size:13px;line-height:1.1;color:var(--text)}
+.dp.on h4{color:var(--green)}
+.dp p{margin:0 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp .wrapok{white-space:normal}
 @container (max-width:900px){.lo{display:none!important}}
-@container (max-width:700px){.mid{display:none!important}.panes{grid-template-columns:1fr}.pane.side{display:none}}
+@container (max-width:700px){.mid{display:none!important}.panes{grid-template-columns:1fr}.dp.side{display:none}}
 @container (max-width:470px){.hi{display:none!important}}
 .fade{animation:fade .35s ease}
-@keyframes fade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fade{animation:none}html{scroll-behavior:auto}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.scen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin:14px 0 8px}
+.scen>span{color:var(--faint);margin-right:6px}
+.scen button,.edges button{font:inherit;font-size:13px;color:var(--muted);background:none;border:1px solid transparent;padding:1px 8px;cursor:pointer}
+.scen button::before{content:"["}.scen button::after{content:"]"}
+.scen button:hover,.edges button:hover{color:var(--text)}
+.scen button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.caption{color:var(--muted);min-height:3.3em;margin:0}
+.caption::before{content:"# ";color:var(--faint)}
 
-.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 10px}
-.chips button{font:600 13.5px var(--sans);color:var(--muted);background:var(--surface);border:0;border-radius:99px;padding:8px 15px;cursor:pointer}
-.chips button:hover{color:var(--text)}
-.chips button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.caption{color:var(--muted);font-size:15px;min-height:3.2em;max-width:44em;margin:0 auto;text-align:center}
+/* edges picker */
+.edges{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.edges button{display:inline-flex;align-items:center;gap:8px;border-color:var(--frame);padding:4px 10px 4px 4px}
+.edges button[aria-pressed="true"]{border-color:var(--mode);color:var(--text)}
+.eb{display:inline-flex;align-items:center;height:20px;padding:0 10px;background:var(--mode);color:var(--on);font-weight:700;font-size:12px}
+.edges [data-e="round"] .eb{border-radius:0 99px 99px 0;padding-right:14px}
+.edges [data-e="slant"] .eb{clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);padding-right:17px}
+.edges [data-e="arrow"] .eb{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,0 100%);padding-right:17px}
 
-/* sections */
-section{padding:64px 0 8px}
-h2{font:800 clamp(26px,4vw,36px)/1.15 var(--sans);letter-spacing:-.02em;margin:0 0 10px}
-.lede{color:var(--muted);max-width:44em;margin:0 0 28px}
-.eyebrow{font:600 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
-.card{background:var(--surface);border-radius:14px;padding:20px}
-.card h3{font:700 16.5px var(--sans);margin:12px 0 6px}
-.card p{margin:0;color:var(--muted);font-size:15px}
-.ico{width:38px;height:38px;border-radius:10px;background:var(--raised);display:grid;place-items:center;color:var(--c,var(--accent))}
-.ico svg{width:19px;height:19px}
-.two{display:grid;gap:28px;align-items:center}
-.two>*{min-width:0}
-@media (min-width:900px){.two{grid-template-columns:1fr 1fr}.two.flip>:first-child{order:2}}
-.shot{border-radius:12px;box-shadow:var(--shadow);display:block;max-width:100%;height:auto;background:#1e1e2e}
-figure{margin:0}
-figcaption{color:var(--faint);font-size:13.5px;margin-top:10px;text-align:center}
-ul.ticks{list-style:none;padding:0;margin:14px 0 0}
-ul.ticks li{padding-left:26px;position:relative;margin:8px 0;color:var(--muted)}
-ul.ticks li::before{content:"";position:absolute;left:3px;top:.5em;width:11px;height:6px;border:2px solid var(--green);border-top:0;border-right:0;transform:rotate(-45deg)}
-ul.ticks b{color:var(--text);font-weight:600}
-table{border-collapse:collapse;width:100%}
-.tablebox{background:var(--surface);border-radius:14px;padding:6px 18px;overflow-x:auto}
-td{padding:11px 8px;vertical-align:top;font-size:15px}
-tr+tr td{border-top:1px solid var(--line)}
-td:first-child{white-space:nowrap;width:1%;padding-right:22px}
-td:last-child{color:var(--muted)}
-.legend td:first-child{font:600 13.5px var(--mono)}
-@media (max-width:640px){
-  td{display:block;padding:0 4px}
-  td:first-child{width:auto;padding-top:12px;white-space:normal}
-  td:last-child{padding-top:4px;padding-bottom:12px}
-  tr+tr td{border-top:0}
-  tr+tr td:first-child{border-top:1px solid var(--line)}
+/* faq folds */
+details{border-top:1px dashed var(--frame);padding:8px 0}
+details:last-of-type{border-bottom:1px dashed var(--frame)}
+summary{cursor:pointer;list-style:none;font-weight:700}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--mode)}
+details[open] summary::before{content:"▾ "}
+details p{color:var(--muted);margin:6px 0 4px 2ch}
+
+/* end of buffer */
+.eob{max-width:1180px;margin:40px auto 0;padding:0 16px 24px;color:var(--faint);font-size:13.5px}
+@media (min-width:700px){.eob{padding:0 24px 28px}}
+.eob .t{color:var(--blue);line-height:1.5;user-select:none}
+.eob p{margin:10px 0 0;max-width:90ch}
+
+/* the status bar */
+.status{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:stretch;height:30px;line-height:30px;background:var(--mantle);white-space:nowrap;overflow:hidden;font-size:13.5px;user-select:none}
+.status .mode{background:var(--mode);color:var(--on);font-weight:700;transition:background .2s}
+.status .where{background:var(--raised);color:var(--text);margin-right:4px}
+.status .row{display:flex;align-items:stretch;flex:1;min-width:0}
+.status .seg{display:inline-flex;align-items:center;gap:6px;padding:0 7px}
+.status .seg[hidden]{display:none}
+.status .sp{flex:1;min-width:8px}
+.status .msg{padding:0 8px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.status .msg.err{color:var(--red)}
+.status .hint{padding:0 7px;color:var(--muted)}
+.status .hint b{color:var(--mode);margin-right:5px}
+.status button.seg{font:inherit;background:none;border:0;color:var(--muted);cursor:pointer}
+.status button.seg:hover{color:var(--text)}
+.status .ruler{color:var(--muted);padding:0 12px 0 8px;min-width:6ch;text-align:right}
+.status .cmdline{display:flex;align-items:center;flex:1;min-width:0;padding-left:8px}
+.status .cmdline[hidden]{display:none}
+.status .cmdline input{font:inherit;color:var(--text);background:none;border:0;outline:none;flex:1;min-width:0;padding:0 2px;caret-color:var(--mode)}
+@media (max-width:900px){.status .wide{display:none}}
+@media (hover:none),(max-width:700px){.status .keys{display:none}}
+
+/* floating help pane */
+.float{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px 16px;overflow:auto;background:color-mix(in srgb,var(--crust) 60%,transparent)}
+.float[hidden]{display:none}
+.float .pane{background:var(--bg);width:min(660px,100%);border-color:var(--mode);margin:0}
+.float .pane>.ttl{color:var(--mode)}
+.float table.ls td:first-child{width:15ch}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .cur{animation:none}
+  .fade{animation:none}
 }
-
-pre{margin:0;background:#181825;color:#cdd6f4;border-radius:12px;padding:18px 20px;overflow-x:auto;font-size:14px;line-height:1.7;box-shadow:var(--shadow)}
-pre .p{color:#6c7086;user-select:none}
-.install{position:relative;max-width:640px}
-.copy{position:absolute;top:10px;right:10px;font:600 12.5px var(--sans);color:#cdd6f4;background:#313244;border:0;border-radius:7px;padding:6px 11px;cursor:pointer}
-.copy:hover{background:#45475a}
-.note{background:var(--surface);border-radius:12px;padding:14px 18px;color:var(--muted);font-size:15px;max-width:640px;margin-top:16px}
-.note b{color:var(--text)}
-details{background:var(--surface);border-radius:12px;padding:14px 18px;margin:10px 0}
-summary{cursor:pointer;font-weight:600}
-details p{color:var(--muted);margin:10px 0 2px}
-footer{margin-top:72px;padding:30px 0 44px;color:var(--faint);font-size:14px;background:var(--surface)}
-footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between}
-footer a{color:var(--muted)}
 </style>
 </head>
 <body>
+<a class="sr" href="#readme">Skip to content</a>
 
-<nav>
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="ZellijChad, top of page">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1e1e2e"/><path d="M6 7h20l-4 6H6z" fill="#89b4fa"/><path d="M17.5 13H26L14.5 19H6z" fill="#cba6f7"/><path d="M10 19h16v6H6z" fill="#a6e3a1"/></svg>
-      <span>Zellij<b>Chad</b></span>
-    </a>
-    <div class="links">
-      <a href="#bars">The bars</a>
-      <a href="#agents">Agents</a>
-      <a href="#git">Git</a>
-      <a href="#claude">Claude Code</a>
-      <a href="#keys">Keys</a>
-      <a class="keep" href="#install">Install</a>
-      <a class="gh" href="https://github.com/Eric-Jalal/ZellijChad">GitHub</a>
-    </div>
-  </div>
-</nav>
-
-<header id="top">
-  <div class="wrap">
-    <div class="pill"><i></i>plugins for stock zellij · MIT</div>
-    <h1>Zellij<b>Chad</b></h1>
-    <p class="tag">The zellij status bar, if it knew git and your agents.</p>
-    <p class="sub">A status bar and a tab bar that show the branch you are on, how far it is behind main, the pull request and its checks, and what every Claude Code session is doing: working, waiting for your approval, done. One key takes you to the one that needs you. Branches stay up to date when that is safe; when it is not, you get a red mark instead of a surprise.</p>
-    <div class="cta">
-      <a class="btn primary" href="#install">Install</a>
-      <a class="btn" href="https://github.com/Eric-Jalal/ZellijChad">
-        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-        Source on GitHub
-      </a>
-    </div>
-
-    <div class="term" id="demo" data-mode="normal" role="img" aria-label="A zellij window with ZellijChad's tab bar on top and status bar at the bottom. Use the buttons below to see it in different situations.">
-      <div class="chrome"><i></i><i></i><i></i><span>zellij · session dev</span></div>
-      <div class="bar" id="tabbar"></div>
-      <div class="panes">
-        <div class="pane focus"><h4 id="p1t"></h4><div id="p1"></div></div>
-        <div class="pane side"><h4 id="p2t"></h4><div id="p2"></div></div>
-      </div>
-      <div class="bar" id="statusbar"></div>
-    </div>
-    <div class="chips" role="group" aria-label="Show the bars in another situation">
-      <button type="button" data-s="pr">Pull request</button>
-      <button type="button" data-s="behind">Behind main</button>
-      <button type="button" data-s="conflict">Conflict</button>
-      <button type="button" data-s="claude">Agents</button>
-      <button type="button" data-s="pane">Pane mode</button>
-      <button type="button" data-s="locked">Locked</button>
-    </div>
-    <p class="caption" id="caption" aria-live="polite"></p>
+<header class="tabbar" id="tabbar">
+  <a class="blk sess" href="#readme" aria-label="ZellijChad, top of page"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 14.5 5 8 8.5 1.5 5zM3 8l5 2.7L13 8l1.5.8L8 12.3 1.5 8.8z"/></svg><span>zellijchad</span></a>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#readme" data-n="1"><b>1</b>readme</a>
+    <a href="#bars" data-n="2"><b>2</b>bars</a>
+    <a href="#agents" data-n="3"><b>3</b>agents<span class="mark" id="agentsMark" title="needs you" hidden><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg></span></a>
+    <a href="#git" data-n="4"><b>4</b>git</a>
+    <a href="#keys" data-n="5"><b>5</b>keys</a>
+    <a href="#proc" data-n="6"><b>6</b>proc</a>
+    <a href="#install" data-n="7"><b>7</b>install</a>
+    <a href="#log" data-n="8"><b>8</b>log</a>
+  </nav>
+  <div class="tools">
+    <button type="button" id="themeBtn" title="Theme (t)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg><span class="lbl" id="themeName">mocha</span></button>
+    <a href="https://github.com/Eric-Jalal/ZellijChad" title="Source on GitHub"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">github</span></a>
   </div>
 </header>
 
 <main>
 
-<section id="bars">
-  <div class="wrap">
-    <div class="eyebrow">The bars</div>
-    <h2>One line that answers what you would otherwise type</h2>
-    <p class="lede">zellij's own status bar knows modes and keys. This one also knows the pane you are in: its folder, what its agent is doing, its branch, its pull request. Flat text, a block for the mode, flat edges that look the same in every terminal, colours from your zellij theme.</p>
-    <div class="grid">
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-12 6"/></svg></div><h3>Branch and standing</h3><p>The branch, <code>↓3 behind main</code>, <code>↑1 to push</code>, staged, changed and untracked files. Per pane, not per tab.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-3m0 0 2.5-2.5M12 7l2.5 2.5"/></svg></div><h3>Pull request and checks</h3><p>Number, checks, review, and whether GitHub sees a conflict. One key opens it, or the page that creates it.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg></div><h3>Conflicts, before you merge</h3><p>A red warning in the status bar and a mark on the tab, in every session, while the branch is still yours to fix.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--mauve)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2 2 0 0 0 4 0"/></svg></div><h3>Tabs that say who needs you</h3><p>Ten Claude Code sessions in ten tabs: a mark shows which one is working, which one waits for your approval, which one finished since you last looked. <kbd>Alt</kbd> <kbd>a</kbd> goes there.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--peach)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></div><h3>Reopen what you closed</h3><p>A pane or a whole tab comes back in the same place and directory, splits and sizes included. The last 30 closes are remembered.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--teal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Sessions that survive</h3><p>After a crash or a reboot, <code>zellij attach</code> brings the tabs back and every Claude Code pane resumes its own conversation.</p></div>
+<!-- 1 readme -->
+<section id="readme" data-n="1" aria-labelledby="h-readme">
+  <div class="pane">
+    <span class="ttl">~/zellijchad</span><span class="sz" aria-hidden="true"></span>
+    <p class="cmt"># v0.4.0 · zellij 0.46.1 · MIT · plugins for stock zellij, not a fork</p>
+    <h1 id="h-readme" class="sr">ZellijChad</h1>
+<pre class="logo" aria-hidden="true"><span class="z"><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i></span><span class="c"> <i class="f">██████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>  <i class="f">██</i><i class="s">╗</i> <i class="f">█████</i><i class="s">╗</i> <i class="f">██████</i><i class="s">╗</i> </span>
+<span class="z"><i class="s">╚══</i><i class="f">███</i><i class="s">╔╝</i><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i></span><span class="c"><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i></span>
+<span class="z">  <i class="f">███</i><i class="s">╔╝</i> <i class="f">█████</i><i class="s">╗</i>  <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i></span><span class="c"><i class="f">██</i><i class="s">║</i>     <i class="f">███████</i><i class="s">║</i><i class="f">███████</i><i class="s">║</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i></span>
+<span class="z"> <i class="f">███</i><i class="s">╔╝</i>  <i class="f">██</i><i class="s">╔══╝</i>  <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i><i class="f">██</i>   <i class="f">██</i><i class="s">║</i></span><span class="c"><i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i></span>
+<span class="z"><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">██</i><i class="s">║╚</i><i class="f">█████</i><i class="s">╔╝</i></span><span class="c"><i class="s">╚</i><i class="f">██████</i><i class="s">╗</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i><i class="f">██████</i><i class="s">╔╝</i></span>
+<span class="z"><i class="s">╚══════╝╚══════╝╚══════╝╚══════╝╚═╝</i> <i class="s">╚════╝</i> </span><span class="c"> <i class="s">╚═════╝╚═╝</i>  <i class="s">╚═╝╚═╝</i>  <i class="s">╚═╝╚═════╝</i> </span></pre>
+    <p class="tag">zellij bars that know git, GitHub and what your Claude Code agents are doing.</p>
+    <p class="lede">A status bar and a tab bar, as plugins for the zellij you already run. They show the branch, how far it is behind main, the pull request and its checks, and which agent is working, which one waits for your approval and which one is done. <kbd>Alt</kbd> <kbd>a</kbd> takes you to the one that needs you. Branches stay up to date when that is safe; when it is not, you get a red mark instead of a surprise.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install"><kbd>i</kbd>install</a>
+      <a class="btn" href="https://github.com/Eric-Jalal/ZellijChad"><kbd>s</kbd>source</a>
+      <button class="btn" type="button" id="helpBtn"><kbd>?</kbd>keys on this page</button>
     </div>
+    <p class="cmt kbonly" style="margin:12px 0 0"># this page takes keys: j k scroll, 1-8 switch tabs, : runs a command, t changes the theme<span class="cur" aria-hidden="true"></span></p>
+  </div>
 
-    <div style="height:34px"></div>
-    <div class="tablebox">
-      <table class="legend">
-        <tr><td><span style="color:var(--blue)">NORMAL</span> <span style="color:var(--green)">PANE</span> <span style="color:var(--red)">LOCKED</span></td><td>The mode, as a block in the mode's colour. The session name in the tab bar takes the same colour.</td></tr>
-        <tr><td>api</td><td>The folder or repository the focused pane works in.</td></tr>
-        <tr><td style="color:var(--teal)">working</td><td>What the agent in the focused pane is doing: <code>working</code>, <code>needs approval</code>, <code>has a question</code>, <code>failed</code>.</td></tr>
-        <tr><td style="color:var(--blue)">feat/refunds</td><td>The branch, or <code>@a1b2c3d</code> when detached.</td></tr>
-        <tr><td style="color:var(--peach)">↓3 behind main</td><td>Three commits behind its base: the pull request's base branch, else the default branch.</td></tr>
-        <tr><td>↑1 to push &nbsp;↓2 to pull</td><td>Against the branch's own copy on the remote.</td></tr>
-        <tr><td>+2 &nbsp;~1 &nbsp;?1</td><td>Staged, changed, untracked files.</td></tr>
-        <tr><td style="color:var(--green)">#128 ✓ approved</td><td>The pull request, its checks and its review.</td></tr>
-        <tr><td style="color:var(--red)">▲ conflicts with main</td><td>Bringing the base in would conflict. Nothing has been touched.</td></tr>
-        <tr><td style="color:var(--green)">rebased 2m ago</td><td>ZellijChad just brought the branch up to date.</td></tr>
-        <tr><td><span style="color:var(--peach)">bell</span> <span style="color:var(--green)">check</span> <span style="color:var(--red)">cross</span></td><td>At the right end: agents in other panes and sessions that need you, are done or failed, with a count. Behind a tab's name: the same for that tab.</td></tr>
-        <tr><td>memory on</td><td>The memory of the Claude Code session in the pane.</td></tr>
+  <div class="pane" id="demoPane">
+    <span class="ttl">zellij attach dev</span><span class="sz" aria-hidden="true"></span>
+    <div class="term" id="demo" data-mode="normal" role="img" aria-label="A zellij window with ZellijChad's tab bar on top and status bar at the bottom. The buttons below show it in other situations.">
+      <div class="bar" id="dTabbar"></div>
+      <div class="panes">
+        <div class="dp on"><h4 id="p1t"></h4><div id="p1"></div></div>
+        <div class="dp side"><h4 id="p2t"></h4><div id="p2"></div></div>
+      </div>
+      <div class="bar" id="dStatus"></div>
+    </div>
+    <div class="scen" role="group" aria-label="Show the bars in another situation">
+      <span>scenario</span>
+      <button type="button" data-s="pr">pull-request</button>
+      <button type="button" data-s="behind">behind-main</button>
+      <button type="button" data-s="conflict">conflict</button>
+      <button type="button" data-s="claude">agents</button>
+      <button type="button" data-s="pane">pane-mode</button>
+      <button type="button" data-s="locked">locked</button>
+    </div>
+    <p class="caption" id="caption" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- 2 bars -->
+<section id="bars" data-n="2" aria-labelledby="h-bars">
+  <div class="rule"><b>2</b> bars</div>
+  <div class="pane">
+    <span class="ttl">status-bar.wasm</span><span class="sz" aria-hidden="true"></span>
+    <h2 id="h-bars"><span class="h">## </span>One line that answers what you'd otherwise type</h2>
+    <p class="lede">zellij's own status bar knows modes and keys. This one also knows the pane you're in: its folder, what its agent is doing, its branch, its pull request. Colours come from your zellij theme. Every segment saves you a command:</p>
+    <table class="ls">
+      <thead><tr><th>segment</th><th>instead of</th><th>what it says</th></tr></thead>
+      <tbody>
+        <tr><td><span class="blue b">NORMAL</span> <span class="green b">PANE</span> <span class="red b">LOCKED</span></td><td class="cmd"></td><td class="dim">The mode, as a block in the mode's colour. The session name in the tab bar takes the same colour.</td></tr>
+        <tr><td>api</td><td class="cmd">pwd</td><td class="dim">The folder or repository the focused pane works in.</td></tr>
+        <tr><td class="sky">working</td><td class="cmd">switching over to look</td><td class="dim">What the agent in the focused pane is doing: working, needs approval, has a question, failed.</td></tr>
+        <tr><td class="blue">feat/refunds</td><td class="cmd">git branch --show-current</td><td class="dim">The branch, or <code>@a1b2c3d</code> when detached.</td></tr>
+        <tr><td class="peach">↓3 behind main</td><td class="cmd">git rev-list --count HEAD..origin/main</td><td class="dim">Behind its base: the pull request's base branch, else the default branch.</td></tr>
+        <tr><td>↑1 to push ↓2 to pull</td><td class="cmd">git status -sb</td><td class="dim">Against the branch's own copy on the remote.</td></tr>
+        <tr><td><span class="green">+2</span> <span class="yellow">~1</span> <span class="dim">?1</span></td><td class="cmd">git status --short</td><td class="dim">Staged, changed, untracked files.</td></tr>
+        <tr><td class="green">#128 ✓ approved</td><td class="cmd">gh pr view</td><td class="dim">The pull request, its checks and its review.</td></tr>
+        <tr><td class="red">▲ conflicts with main</td><td class="cmd">git merge-tree --write-tree</td><td class="dim">Bringing the base in would conflict. Nothing was touched to find out.</td></tr>
+        <tr><td class="green">rebased 2m ago</td><td class="cmd">git reflog</td><td class="dim">ZellijChad just brought the branch up to date.</td></tr>
+        <tr><td><span class="peach"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-label="needs you"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>2</span> <span class="green"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-label="done"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm3.1 4.6-3.8 4.6L5 8.6l1-1 1.2 1.1 2.9-3.5z"/></svg>1</span></td><td class="cmd">zellij's inbox</td><td class="dim">At the right end: agents in other panes and sessions that need you, are done or failed.</td></tr>
+        <tr><td class="mauve">memory on</td><td class="cmd"></td><td class="dim">The memory of the Claude Code session in the pane.</td></tr>
+      </tbody>
+    </table>
+    <p class="lede" style="margin:0">Short on columns, the least important pieces go first: file counts, then the long labels, then the direct keys. The branch, the pull request, the agent's state and warnings stay. Narrow the window and the demo in tab 1 does the same.</p>
+  </div>
+
+  <div class="split">
+    <div class="pane">
+      <span class="ttl">tab-bar.wasm</span><span class="sz" aria-hidden="true"></span>
+      <h3 style="margin-top:0"><span class="h">### </span>Tabs that say who needs you</h3>
+      <div class="term" style="margin:10px 0 14px"><div class="bar"><span class="blk mode"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 14.5 5 8 8.5 1.5 5zM3 8l5 2.7L13 8l1.5.8L8 12.3 1.5 8.8z"/></svg>work</span><span class="tab on"><b>1</b>api<span class="sky" style="display:inline-flex"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z"/></svg></span></span><span class="tab"><b>2</b>web<span class="red" style="display:inline-flex"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.8 15 14H1z"/></svg></span></span><span class="tab"><b>3</b>docs<span class="peach" style="display:inline-flex"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg></span></span><span class="tab"><b>4</b>infra<span class="green" style="display:inline-flex"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm3.1 4.6-3.8 4.6L5 8.6l1-1 1.2 1.1 2.9-3.5z"/></svg></span></span></div></div>
+      <p class="dim">Ten agents in ten tabs, and each tab carries what its panes need: <span class="sky">spark</span> working, <span class="peach">bell</span> needs you, <span class="green">check</span> done since you last looked, <span class="red">triangle</span> a conflict. The status bar counts the same for every other session, and <kbd>Alt</kbd> <kbd>a</kbd> goes there.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">~/.config/zellij-claude/config.ini</span><span class="sz" aria-hidden="true"></span>
+      <h3 style="margin-top:0"><span class="h">### </span>Edges, your call</h3>
+      <div class="edges" role="group" aria-label="How the coloured blocks end">
+        <button type="button" data-e="flat"><span class="eb">NORMAL</span>flat</button>
+        <button type="button" data-e="round"><span class="eb">NORMAL</span>round</button>
+        <button type="button" data-e="slant"><span class="eb">NORMAL</span>slant</button>
+        <button type="button" data-e="arrow"><span class="eb">NORMAL</span>arrow</button>
+      </div>
+<pre class="box"><span class="faint">[ui]</span>
+icons = nerd      <span class="cmt"># Octicons (Nerd Font) or plain</span>
+edges = <span class="peach" id="edgeVal">flat</span>      <span class="cmt"># flat | round | slant | arrow</span></pre>
+      <p class="dim" style="margin:0">Flat is the default: some terminals (Ghostty 1.1, for one) draw the Powerline wedge a pixel short of the cell, which shows as a notch. Pick one above and this page's bars switch too.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 agents -->
+<section id="agents" data-n="3" aria-labelledby="h-agents">
+  <div class="rule"><b>3</b> agents</div>
+  <div class="split l">
+    <div class="pane">
+      <span class="ttl">~/.claude/settings.json</span><span class="sz" aria-hidden="true"></span>
+      <h2 id="h-agents"><span class="h">## </span>Never hunt for the stuck one</h2>
+      <p class="lede">zellij 0.46 tracks what every pane needs and rolls it up to tabs and sessions. ZellijChad tells it what each Claude Code session is doing, from Claude Code's own hooks, through 40 lines of POSIX sh:</p>
+<pre class="box">          <span class="dim">prompt</span>              <span class="dim">turn ends</span>           <span class="dim">you look</span>
+  idle ──────────▶ <span class="sky">working</span> ──────────────▶ <span class="green">done</span> ───────────▶ seen
+                    │    ▲
+      <span class="dim">dialog opens</span>  │    │  <span class="dim">answered</span>
+                    ▼    │
+               <span class="peach b">needs approval</span>
+               <span class="peach b">has a question</span></pre>
+      <table class="ls">
+        <thead><tr><th>Claude Code hook</th><th>runs</th><th>zellij shows</th></tr></thead>
+        <tbody>
+          <tr><td>SessionStart</td><td class="dim">zchad-state idle</td><td></td></tr>
+          <tr><td>UserPromptSubmit</td><td class="dim">zchad-state working</td><td class="sky">working</td></tr>
+          <tr><td>PermissionRequest</td><td class="dim">zchad-state blocked permission</td><td class="peach">needs approval</td></tr>
+          <tr><td>Elicitation</td><td class="dim">zchad-state blocked question</td><td class="peach">has a question</td></tr>
+          <tr><td>PostToolUse<br>PostToolUseFailure<br>PermissionDenied<br>ElicitationResult</td><td class="dim">zchad-state working</td><td class="sky">working</td></tr>
+          <tr><td>Stop</td><td class="dim">zchad-state done</td><td class="green">done, until you look</td></tr>
+          <tr><td>StopFailure</td><td class="dim">zchad-state error</td><td class="red">failed</td></tr>
+          <tr><td>SessionEnd</td><td class="dim">zchad-state clear</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="dim" style="margin:0">zellij then marks the pane's frame, the tab and the session, sends a desktop notification and keeps it in its inbox. The bytes on the wire are in <a href="#proc">tab 6</a>.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">claude</span><span class="sz" aria-hidden="true"></span>
+      <h3 style="margin-top:0"><span class="h">### </span>Made for a terminal full of agents</h3>
+      <table class="ls">
+        <tbody>
+          <tr><td class="b">resume</td><td class="dim">After a crash or a reboot every Claude pane runs <code>claude --resume</code> with its own conversation, in the directory it started in.</td></tr>
+          <tr><td class="b">repo</td><td class="dim">The bar names the repository Claude works in, also when the session started in a folder above several.</td></tr>
+          <tr><td class="b">heads-up</td><td class="dim">After an update, or when a conflict shows up, the session is told on its next prompt and reads files again.</td></tr>
+          <tr><td class="b">memory</td><td class="dim"><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>m</kbd> switches the memory of that one session off or on. The menu picks where it lives.</td></tr>
+          <tr><td class="b">statusline</td><td class="dim">Branch, standing and pull request in Claude Code's own status line too.</td></tr>
+          <tr><td class="b">no claude?</td><td class="dim">The bars, the git part and the reopen keys work without it.</td></tr>
+        </tbody>
       </table>
     </div>
-    <p class="lede" style="margin-top:16px">In a narrow terminal the least important pieces go first: file counts, then the long labels, then the direct keys. The branch, the pull request, the agent's state and warnings stay. Narrow this window and the demo above does the same.</p>
+  </div>
+
+  <div class="pane" id="agentsList">
+      <span class="ttl">zsh</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>zchad agents
+<span class="faint">PANE     TAB   STATE           BRANCH           PR      WHERE</span>
+work:12  api   <span class="peach b">needs approval</span>  feat/refunds ↓3  #128 ✓  ~/code/api
+work:15  web   <span class="sky">working</span>         fix/header               ~/code/web
+dev:3    docs  <span class="green">done</span>            main                     ~/code/docs
+
+<span class="ps">❯ </span>zchad agents --json | jq -r '.[] | select(.kind == "Permission") | "\(.session):\(.pane)"'
+work:12
+
+<span class="ps">❯ </span>zchad send work:12 "yes, go on"
+<span class="red">work:12 waits on a permission dialog; typed text could answer it. Look first, or --force</span>
+
+<span class="ps">❯ </span>zchad send work:15 "run the tests again"
+<span class="ps">❯ </span>zchad wait work:15 --timeout 600
+idle</pre>
+      <ul class="ls-list dim">
+        <li><span class="fg b">agents</span> lists every Claude Code session in every zellij session; <code>--json</code> is for scripts and for other agents.</li>
+        <li><span class="fg b">send</span> types into another agent's pane and presses Enter. It refuses while that pane waits on a permission dialog.</li>
+        <li><span class="fg b">wait</span> returns when its turn ends. <span class="fg b">next</span> is <kbd>Alt</kbd> <kbd>a</kbd> from a shell.</li>
+      </ul>
+      <p class="dim" style="margin:0">The idea of a terminal that knows what its agents are doing comes from <a href="https://github.com/ogulcancelik/herdr">herdr</a>. ZellijChad brings it to zellij, next to the git side.</p>
+  </div>
+
+  <div class="pane">
+    <span class="ttl">docs/hero.png</span><span class="sz" aria-hidden="true"></span>
+    <figure style="max-width:1000px">
+      <img src="hero.png" width="1370" height="734" loading="lazy" alt="A real zellij session with ZellijChad: tabs marked with a working agent, a conflict and an agent that needs approval, and a finished agent; a Claude Code pane; a status bar with the mode, folder, the agent working, branch, 3 behind main and pull request 128">
+      <figcaption># a real session, drawn from a live zellij by tools/screenshots.py</figcaption>
+    </figure>
   </div>
 </section>
 
-<section id="agents">
-  <div class="wrap">
-    <div class="eyebrow">Agents</div>
-    <h2>Never hunt for the stuck one</h2>
-    <div class="two">
-      <div>
-        <p class="lede" style="margin-bottom:0">zellij 0.46 tracks what every pane needs and rolls it up to tabs and sessions. ZellijChad tells it what each Claude Code session is doing, from Claude Code's own hooks: working when you send a prompt, <b>needs approval</b> when a permission dialog opens, <b>has a question</b> when it asks you something, done when the turn ends.</p>
-        <ul class="ticks">
-          <li><b>Everywhere at once:</b> the status bar, the tab bar, zellij's frame markers, its inbox and desktop notifications.</li>
-          <li><b><kbd>Alt</kbd> <kbd>a</kbd></b> goes to the pane that needs you, in whichever session it is.</li>
-          <li><b><code>zchad agents</code></b> lists every session with its state, branch and pull request; <code>--json</code> for scripts and for other agents.</li>
-          <li><b><code>zchad send</code></b> types a prompt into another agent's pane, and refuses while it waits on a permission dialog. <b><code>zchad wait</code></b> returns when its turn ends.</li>
-        </ul>
-        <p class="lede" style="margin:18px 0 0">The idea of a terminal that knows what its agents are doing comes from <a href="https://github.com/ogulcancelik/herdr">herdr</a>. ZellijChad brings it to zellij, next to the git side.</p>
-      </div>
-      <div class="install" style="margin:0">
-<pre><span class="p">$ </span>zchad agents
-PANE     TAB    STATE           BRANCH           PR
-work:12  api    <span style="color:var(--peach)">needs approval</span>  feat/refunds ↓3  #128 ✓
-work:15  web    <span style="color:#89dceb">working</span>         fix/header
-eric:3   docs   <span style="color:var(--green)">done</span>            main
-<span class="p">$ </span>zchad send work:15 "run the tests again"
-<span class="p">$ </span>zchad wait work:15
-idle</pre>
-      </div>
+<!-- 4 git -->
+<section id="git" data-n="4" aria-labelledby="h-git">
+  <div class="rule"><b>4</b> git</div>
+  <div class="split l">
+    <div class="pane">
+      <span class="ttl">bin/zchad</span><span class="sz" aria-hidden="true"></span>
+      <h2 id="h-git"><span class="h">## </span>Up to date by itself, when that's safe</h2>
+      <p class="lede">For every pane, ZellijChad finds the repository and asks git one question ahead of time: would bringing the base in conflict? The rules, as Python (the real thing lives in <code>bin/zchad</code>):</p>
+<pre class="box"><span class="mauve">def</span> <span class="blue">update</span>(tree):
+    fetch(tree)
+    <span class="mauve">if</span> tree.dirty <span class="mauve">or</span> tree.mid_rebase_or_merge <span class="mauve">or</span> claude_busy(tree):
+        <span class="mauve">return</span> <span class="green">"waits"</span>                  <span class="cmt"># touches nothing</span>
+    <span class="mauve">if</span> conflicts(tree.head, tree.base): <span class="cmt"># merge-tree, in memory</span>
+        <span class="mauve">return</span> <span class="green">"conflict"</span>               <span class="cmt"># red mark, every session</span>
+    backup(tree.head)                   <span class="cmt"># refs/zellij-claude/backup/</span>
+    <span class="mauve">if</span> <span class="mauve">not</span> tree.own_commits:
+        <span class="mauve">return</span> fast_forward(tree)
+    <span class="mauve">if</span> <span class="mauve">not</span> tree.pushed:
+        <span class="mauve">return</span> rebase(tree)
+    <span class="mauve">return</span> merge(tree)                  <span class="cmt"># pushed commits stay put</span>
+<span class="cmt"># never: git push</span></pre>
+      <p class="dim" style="margin:0">Auto-update is off until you turn it on, for everything or for one repository. <code>zchad undo</code> puts the old tip back. A failed attempt is aborted.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">~/.config/zellij-claude/config.ini</span><span class="sz" aria-hidden="true"></span>
+      <p class="dim">One rule per remote, matched against <code>host/owner/repo</code> as the remote URL writes it. With two GitHub accounts on one machine, the ssh host alias tells them apart:</p>
+<pre class="box"><span class="faint">[git]</span>
+update = off        <span class="cmt"># off | auto | rebase | merge</span>
+fetch = on
+fetch_every = 300   <span class="cmt"># seconds, per repository</span>
+pr_every = 120      <span class="cmt"># seconds, focused pane</span>
+
+<span class="faint">[remotes]</span>
+<span class="cmt"># git@github.com-work:acme/app.git</span>
+github.com-work/* = pr=gh-work update=off
+github.com/my-org/* = update=auto</pre>
     </div>
   </div>
-</section>
+  <div class="split l">
+    <div class="pane">
+      <span class="ttl">~/code/web</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>git merge-tree --write-tree --name-only HEAD origin/main
+<span class="faint">258c1d52efecd511eab7329eedb33ba882a5d235</span>
+<span class="red">src/Header.tsx</span>
 
-<section id="git">
-  <div class="wrap">
-    <div class="eyebrow">Git</div>
-    <h2>Up to date by itself, when that is safe</h2>
-    <div class="two">
-      <div>
-        <p class="lede" style="margin-bottom:0">For every pane, ZellijChad works out the repository it is in and asks git one question ahead of time: would bringing the base branch in conflict? The answer comes from <code>git merge-tree</code>, which merges in memory and never touches your files.</p>
-        <ul class="ticks">
-          <li><b>Fast-forward</b> when the branch has no commits of its own.</li>
-          <li><b>Rebase</b> when it was never pushed.</li>
-          <li><b>Merge</b> when it is already on the remote, so published commits are not rewritten.</li>
-          <li><b>Only when</b> the work tree is clean, nothing is half done, the base comes in without a conflict and no Claude is at work there.</li>
-          <li><b>Undo:</b> the old tip is kept and <code>zchad undo</code> puts it back. A failed attempt is aborted. Nothing is ever pushed.</li>
-        </ul>
-        <p class="lede" style="margin:18px 0 0">Auto-update is off until you turn it on, for everything or for one repository. With two GitHub accounts on one machine, a rule per remote says which command asks about pull requests and which repositories are left alone.</p>
-      </div>
+Auto-merging src/Header.tsx
+<span class="red">CONFLICT (content): Merge conflict in src/Header.tsx</span>
+<span class="ps">❯ </span>echo $?
+1</pre>
+      <p class="dim" style="margin:0">That's the whole forecast: a merge done in memory (git 2.38+), no work tree, no index, nothing to clean up. Exit 1 means a conflict, and the tab gets its red mark in every session while the branch is still yours to fix.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">zc-helper · Alt g</span><span class="sz" aria-hidden="true"></span>
       <figure>
-        <img class="shot" src="menu.png" width="722" height="482" loading="lazy" alt="The pane menu: branch, standing against origin/main, changes, pull request, auto-update, memory, and keys to update, fetch, open the pull request and switch memory">
-        <figcaption>The pane menu, <kbd>Alt</kbd> <kbd>g</kbd>: update now, auto-update, fetch, open the pull request, undo.</figcaption>
+        <img src="menu.png" width="722" height="482" loading="lazy" alt="The pane menu: branch, standing against origin/main, changes, pull request, auto-update, memory, and keys to update, fetch, open the pull request and switch memory">
+        <figcaption># the pane menu: update now, auto-update, fetch, open the pull request, undo</figcaption>
       </figure>
     </div>
   </div>
 </section>
 
-<section id="claude">
-  <div class="wrap">
-    <div class="eyebrow">Claude Code</div>
-    <h2>Made for a terminal full of agents</h2>
-    <p class="lede">No Claude Code? The bars, the git part and the reopen keys work without it.</p>
-    <div class="grid">
-      <div class="card"><h3 style="margin-top:0">Sessions resume</h3><p>After a crash or a reboot every Claude pane runs <code>claude --resume</code> with its own conversation, in the directory it started in.</p></div>
-      <div class="card"><h3 style="margin-top:0">The right repository</h3><p>The bar shows the repository Claude works in, also when the session was started in a folder above several of them.</p></div>
-      <div class="card"><h3 style="margin-top:0">Claude hears about it</h3><p>After an update, or when a conflict appears, the session is told on its next prompt and reads files again.</p></div>
-      <div class="card"><h3 style="margin-top:0">Memory per session</h3><p><kbd>Ctrl</kbd> <kbd>p</kbd> then <kbd>m</kbd> switches the memory of that one session off or on. The menu chooses where it lives.</p></div>
-      <div class="card"><h3 style="margin-top:0">The same line inside Claude Code</h3><p>Branch, standing and pull request in Claude Code's own status line.</p></div>
-      <div class="card"><h3 style="margin-top:0">Who needs you</h3><p>Working, needs approval, has a question, done since you last looked: on the tab, in the status bar, in zellij's inbox. <kbd>Alt</kbd> <kbd>a</kbd> takes you there.</p></div>
-    </div>
-    <figure style="margin-top:30px">
-      <img class="shot" src="hero.png" width="1370" height="734" loading="lazy" alt="A real zellij session with ZellijChad: tabs marked with a working agent, a conflict and an agent that needs approval, and a finished agent; a Claude Code pane; a status bar with the mode, folder, the agent working, branch, 3 behind main and pull request 128" style="margin:0 auto">
-      <figcaption>A real session, drawn from a live zellij by the repository's screenshot tool.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section id="keys">
-  <div class="wrap">
-    <div class="eyebrow">Keys</div>
-    <h2>Seven keys, all shown in the bar</h2>
-    <p class="lede">Your own bindings win: a key that is already taken is left alone.</p>
-    <div class="tablebox">
-      <table>
-        <tr><td><kbd>Alt</kbd> <kbd>a</kbd></td><td>The pane that needs you, in any session.</td></tr>
-        <tr><td><kbd>Alt</kbd> <kbd>g</kbd></td><td>The pane's menu: branch, pull request, update, auto-update, memory.</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>g</kbd></td><td>The same menu, from pane mode.</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>m</kbd></td><td>The memory of the Claude session in this pane: off or on.</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>u</kbd></td><td>Reopen the last closed pane.</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>t</kbd> <kbd>u</kbd></td><td>Reopen the last closed tab, with its splits, sizes and directories.</td></tr>
-        <tr><td><kbd>Alt</kbd> <kbd>u</kbd></td><td>Reopen whatever you closed last.</td></tr>
+<!-- 5 keys -->
+<section id="keys" data-n="5" aria-labelledby="h-keys">
+  <div class="rule"><b>5</b> keys</div>
+  <div>
+    <div class="pane">
+      <span class="ttl">keybinds</span><span class="sz" aria-hidden="true"></span>
+      <h2 id="h-keys"><span class="h">## </span>Seven keys, all shown in the bar</h2>
+      <table class="ls">
+        <tbody>
+          <tr><td><kbd>Alt</kbd> <kbd>a</kbd></td><td class="dim">The pane that needs you, in any session.</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>g</kbd></td><td class="dim">The pane's menu: branch, pull request, update, auto-update, memory.</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>g</kbd></td><td class="dim">The same menu, from pane mode.</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>m</kbd></td><td class="dim">The memory of the Claude session in this pane: off or on.</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>u</kbd></td><td class="dim">Reopen the last closed pane.</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>t</kbd> <kbd>u</kbd></td><td class="dim">Reopen the last closed tab, splits, sizes and directories included.</td></tr>
+          <tr><td><kbd>Alt</kbd> <kbd>u</kbd></td><td class="dim">Reopen whatever you closed last. The last 30 closes are remembered.</td></tr>
+        </tbody>
       </table>
+      <p class="dim" style="margin:0">Your own bindings win: a key that's already taken is left alone, with a warning.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">~/.config/zellij/config.kdl</span><span class="sz" aria-hidden="true"></span>
+<pre class="box"><span class="cmt">// what install.sh adds, condensed</span>
+<span class="blue">keybinds</span> {
+    <span class="blue">shared_except</span> <span class="green">"locked"</span> {
+        <span class="mauve">bind</span> <span class="green">"Alt a"</span> { GoToNextAttention; }
+        <span class="mauve">bind</span> <span class="green">"Alt g"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-menu"</span>; payload <span class="green">"open"</span>; }; }
+        <span class="mauve">bind</span> <span class="green">"Alt u"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-reopen"</span>; payload <span class="green">"last"</span>; }; }
+    }
+    <span class="blue">pane</span> {
+        <span class="mauve">bind</span> <span class="green">"g"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-menu"</span>; payload <span class="green">"open"</span>; }; SwitchToMode <span class="green">"normal"</span>; }
+        <span class="mauve">bind</span> <span class="green">"m"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-memory"</span>; payload <span class="green">"toggle"</span>; }; SwitchToMode <span class="green">"normal"</span>; }
+        <span class="mauve">bind</span> <span class="green">"u"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-reopen"</span>; payload <span class="green">"pane"</span>; }; SwitchToMode <span class="green">"normal"</span>; }
+    }
+    <span class="blue">tab</span> {
+        <span class="mauve">bind</span> <span class="green">"u"</span> { MessagePlugin <span class="green">"zc-helper"</span> { name <span class="green">"zc-reopen"</span>; payload <span class="green">"tab"</span>; }; SwitchToMode <span class="green">"normal"</span>; }
+    }
+}
+<span class="blue">session_serialization</span> <span class="peach">true</span>   <span class="cmt">// sessions come back after a crash or a reboot</span>
+<span class="blue">serialization_interval</span> <span class="peach">1</span>    <span class="cmt">// save the layout every second</span>
+<span class="blue">on_force_close</span> <span class="green">"detach"</span>     <span class="cmt">// closing the window only detaches</span></pre>
     </div>
   </div>
 </section>
 
-<section id="install">
-  <div class="wrap">
-    <div class="eyebrow">Install</div>
-    <h2>Three lines</h2>
-    <p class="lede">The installer builds the three small plugins when Rust is there and downloads them when it is not. Everything it changes is listed in the README and taken out again by <code>./install.sh --uninstall</code>.</p>
-    <div class="install">
-      <button class="copy" type="button" id="copy">Copy</button>
-<pre id="cmd"><span class="p">$ </span>git clone https://github.com/Eric-Jalal/ZellijChad
-<span class="p">$ </span>cd ZellijChad
-<span class="p">$ </span>./install.sh</pre>
+<!-- 6 proc -->
+<section id="proc" data-n="6" aria-labelledby="h-proc">
+  <div class="rule"><b>6</b> proc</div>
+  <div class="pane">
+    <span class="ttl">/proc/zellijchad</span><span class="sz" aria-hidden="true"></span>
+    <h2 id="h-proc"><span class="h">## </span>Internals, for the curious</h2>
+    <p class="lede" style="margin:0">How it works, with real numbers from v0.4.0. Nothing here is a mock-up except the session ids and the tree id.</p>
+  </div>
+  <div>
+    <div class="pane">
+      <span class="ttl">the wire</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>zchad-state blocked permission   <span class="cmt"># what the PermissionRequest hook runs</span>
+<span class="ps">❯ </span>printf '\033]7501;state=blocked:kind=permission:app=claude\007' | hexdump -C
+<span class="faint">00000000</span>  <span class="peach">1b</span> 5d 37 35 30 31 3b 73  74 61 74 65 3d 62 6c 6f  <span class="dim">|.]7501;state=blo|</span>
+<span class="faint">00000010</span>  63 6b 65 64 3a 6b 69 6e  64 3d 70 65 72 6d 69 73  <span class="dim">|cked:kind=permis|</span>
+<span class="faint">00000020</span>  73 69 6f 6e 3a 61 70 70  3d 63 6c 61 75 64 65 <span class="peach">07</span>  <span class="dim">|sion:app=claude.|</span>
+<span class="faint">00000030</span></pre>
+      <p class="dim" style="margin:0">OSC 7501 is zellij 0.46's program status sequence. A hook has no terminal of its own, so <code>zchad-state</code> walks up to four parents with <code>ps -o tty=</code>, finds Claude's tty and writes 48 bytes to it. zellij reads them out of the pane's output. 10 to 20 ms per hook, and nothing at all outside zellij.</p>
     </div>
-    <div class="note"><b>Needs zellij 0.46</b>, Python 3, zsh and git 2.38 or newer. The GitHub CLI is used for pull requests when it is there. Tested on macOS. Still on zellij 0.42? The installer gives you the bars made for it, in the same look, without the agent states.</div>
+  </div>
+  <div class="split">
+    <div class="pane">
+      <span class="ttl">session_index.sqlite</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>cd ~/.cache/zellij/contract_version_1
+<span class="ps">❯ </span>sqlite3 -readonly session_index.sqlite \
+    'SELECT COALESCE(id, name), name FROM sessions'
+3f2a9c81d0b4|work
+a07e5512c9f3|dev</pre>
+      <p class="dim">zellij 0.46 names a session's socket and saved layout by a 12-hex id; the names live in this index (on macOS under <code>~/Library/Caches/org.Zellij-Contributors.Zellij</code>). A session is alive when a <code>zellij --server</code> process holds its socket. zchad never probes the server's lock: a server that's just starting would fail.</p>
+      <p class="dim" style="margin:0">Nothing polls the zellij CLI. One watcher per machine writes a small feed and the plugins read it. The status bar redraws when something it shows changes, not on every cursor move.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">wc</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>wc -l bin/zchad bin/zchad-state plugins/*/src/*.rs
+    3802 bin/zchad
+      40 bin/zchad-state
+    1050 plugins/status-bar/src/keys.rs
+     197 plugins/status-bar/src/main.rs
+     620 plugins/status-bar/src/zc_line.rs
+     393 plugins/tab-bar/src/main.rs
+     131 plugins/zc-helper/src/main.rs
+     708 plugins/zc-ui/src/lib.rs
+    6941 total</pre>
+      <p class="dim" style="margin:0"><code>keys.rs</code> is the only code borrowed from zellij's bars. <code>tools/upstream.py diff</code> shows what changed upstream, and a weekly job opens an issue for every new zellij release.</p>
+    </div>
+  </div>
+  <div>
+    <div class="pane">
+      <span class="ttl">v0.4.0 assets</span><span class="sz" aria-hidden="true"></span>
+<pre><span class="ps">❯ </span>ls -l *.wasm | awk '{print $5, $9}'
+1903114 status-bar.wasm
+1761993 tab-bar.wasm
+1631362 zc-helper.wasm
+<span class="ps">❯ </span>cat SHA256SUMS
+c437d23ec57b123d258c014f2742abd4b5e3dec81cff3412b23313e84a52b06e  status-bar.wasm
+d4c476d0137758b134b86163e8c4b9d9e45a81e679d0396bea11c264742479c7  tab-bar.wasm
+44d3ecf52494abe2c7848b92f334f660775afe841fd6affd5de8654d40200a99  zc-helper.wasm
+<span class="ps">❯ </span>shasum -a 256 -c SHA256SUMS
+status-bar.wasm: <span class="green">OK</span>
+tab-bar.wasm: <span class="green">OK</span>
+zc-helper.wasm: <span class="green">OK</span></pre>
+      <p class="dim" style="margin:0">With Rust around, the installer builds the plugins. Without it, it downloads them and installs nothing unless every checksum matches.</p>
+    </div>
+  </div>
+  <div class="pane">
+    <span class="ttl">tests</span><span class="sz" aria-hidden="true"></span>
+    <table class="ls">
+      <thead><tr><th>suite</th><th>checks</th><th>zellij 0.46.1</th><th>zellij 0.42.2</th><th>what it does</th></tr></thead>
+      <tbody>
+        <tr><td>test_git</td><td>65</td><td class="green">pass</td><td class="faint">no zellij needed</td><td class="dim">git, pull request and memory logic on throwaway repositories, no network</td></tr>
+        <tr><td>e2e_git</td><td>23</td><td class="green">pass</td><td class="green">pass</td><td class="dim">the bars and the menu in a real zellij, read off a virtual screen</td></tr>
+        <tr><td>e2e_agents</td><td>14</td><td class="green">pass</td><td class="faint">0.46 only</td><td class="dim">states, Alt a, agents, send, wait, next, with a stand-in for Claude</td></tr>
+        <tr><td>e2e_reopen</td><td>13</td><td class="green">pass</td><td class="green">pass</td><td class="dim">closed panes and tabs come back where they were</td></tr>
+        <tr><td>e2e_crash</td><td>7</td><td class="green">pass</td><td class="green">pass</td><td class="dim">kill -9 the server, every Claude pane resumes its conversation</td></tr>
+      </tbody>
+    </table>
+    <p class="dim" style="margin:0">Every end-to-end test drives a real zellij in a pty, beside the sessions you're working in, and never touches them.</p>
+  </div>
+</section>
 
-    <div style="height:30px"></div>
-    <details>
-      <summary>Will it rebase my branch behind my back?</summary>
-      <p>Not unless you turn auto-update on. Then only a branch whose work tree is clean, that is not in the middle of anything, that comes in without a conflict and that no Claude is working in. A branch that is already pushed is merged, not rebased. The old tip is kept and <code>zchad undo</code> restores it. Nothing is pushed.</p>
-    </details>
-    <details>
-      <summary>Is this a fork of zellij?</summary>
-      <p>No. It is a set of plugins and two scripts that run on stock zellij, the way NvChad runs on stock Neovim. The bars started as copies of zellij's own and still read the keymap with zellij's code; a branch in the repository holds zellij's untouched bars, one commit per release, and a weekly check opens an issue when a new one comes out.</p>
-    </details>
-    <details>
-      <summary>Which themes does it work with?</summary>
-      <p>Yours. The colours are read from the zellij theme, so the bars follow catppuccin, tokyo-night, gruvbox and the rest. GitHub's Octicons are used when the terminal has a Nerd Font, plain Unicode otherwise. The edges are flat; rounded, slanted or arrow ones are a setting.</p>
-    </details>
-    <details>
-      <summary>Does it work with tmux?</summary>
-      <p>No. It is built on zellij's session files, plugin system and attention tracking.</p>
-    </details>
+<!-- 7 install -->
+<section id="install" data-n="7" aria-labelledby="h-install">
+  <div class="rule"><b>7</b> install</div>
+  <div class="split">
+    <div class="pane">
+      <span class="ttl">./install.sh</span><span class="sz" aria-hidden="true"></span><span class="ft" aria-hidden="true">EXIT CODE: 0 &nbsp;&lt;ENTER&gt; re-run, &lt;ESC&gt; drop to shell, &lt;Ctrl-c&gt; exit</span>
+      <h2 id="h-install"><span class="h">## </span>Three lines</h2>
+<pre class="box" id="cmd"><span class="ps">❯ </span>git clone https://github.com/Eric-Jalal/ZellijChad
+<span class="ps">❯ </span>cd ZellijChad
+<span class="ps">❯ </span>./install.sh</pre>
+      <div class="cta" style="margin:0 0 14px"><button class="btn primary" type="button" id="yank"><kbd>y</kbd>yank</button></div>
+      <p class="dim">Everything it changes is listed in the README and taken out again by <code>./install.sh --uninstall</code>. To upgrade: <code>git pull &amp;&amp; ./install.sh</code>. Running sessions keep their old bars until they restart once.</p>
+      <table class="ls">
+        <thead><tr><th>needs</th><th>version</th><th>for</th></tr></thead>
+        <tbody>
+          <tr><td>zellij</td><td>0.46</td><td class="dim">0.42 gets the 0.3.1 bars: same look, no agent states. 0.43 to 0.45 are refused.</td></tr>
+          <tr><td>python3</td><td></td><td class="dim">zchad, the watcher, the hooks</td></tr>
+          <tr><td>zsh</td><td></td><td class="dim">the session wrapper</td></tr>
+          <tr><td>git</td><td>2.38+</td><td class="dim">merge-tree --write-tree</td></tr>
+          <tr><td>gh</td><td class="faint">optional</td><td class="dim">pull requests</td></tr>
+          <tr><td>cargo</td><td class="faint">optional</td><td class="dim">builds the plugins; without it they're downloaded and checked</td></tr>
+        </tbody>
+      </table>
+      <p class="dim" style="margin:0">Tested on macOS.</p>
+    </div>
+    <div class="pane">
+      <span class="ttl">faq</span><span class="sz" aria-hidden="true"></span>
+      <details>
+        <summary>Will it rebase my branch behind my back?</summary>
+        <p>Not unless you turn auto-update on. Then only a branch whose work tree is clean, that isn't in the middle of anything, that comes in without a conflict and that no Claude is working in. A branch that's already pushed is merged, not rebased. The old tip is kept and <code>zchad undo</code> restores it. Nothing is pushed.</p>
+      </details>
+      <details>
+        <summary>Is this a fork of zellij?</summary>
+        <p>No. It's a set of plugins and a few scripts that run on stock zellij, the way NvChad runs on stock Neovim. The status bar still reads the keymap with zellij's own code; a branch in the repository holds zellij's untouched bars, one commit per release.</p>
+      </details>
+      <details>
+        <summary>Which themes does it work with?</summary>
+        <p>Yours. The colours are read from the zellij theme, so the bars follow catppuccin, tokyo-night, gruvbox and the rest. Press <kbd>t</kbd> on this page to see it. Octicons when the terminal has a Nerd Font, plain Unicode otherwise.</p>
+      </details>
+      <details>
+        <summary>Do I need Claude Code?</summary>
+        <p>No. The bars, the git part and the reopen keys work without it. The agent states need zellij 0.46.</p>
+      </details>
+      <details>
+        <summary>Does it work with tmux?</summary>
+        <p>No. It's built on zellij's session files, plugin system and attention tracking.</p>
+      </details>
+      <details>
+        <summary>Why is this page a terminal?</summary>
+        <p>Because you'd have closed a page of rounded cards by now. Press <kbd>:</kbd> and try <code>:help</code>.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 8 log -->
+<section id="log" data-n="8" aria-labelledby="h-log">
+  <div class="rule"><b>8</b> log</div>
+  <div class="pane">
+    <span class="ttl">releases</span><span class="sz" aria-hidden="true"></span>
+    <h2 id="h-log" class="sr">Releases</h2>
+<pre><span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.0" class="yellow">v0.4.0</a>  <span class="faint">2026-12-16</span>  zellij 0.46, agents, flat edges, Octicons
+<span class="red">|</span> <span class="green">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.1" class="yellow">v0.3.1</a>  <span class="faint">2026-12-16</span>  the bars for zellij 0.42, flat edges and Octicons <span class="faint">(release-0.42)</span>
+<span class="red">|</span><span class="green">/</span>
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.0" class="yellow">v0.3.0</a>  <span class="faint">2026-12-13</span>  installer, helpers and tests follow the rename to zchad
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.2.1" class="yellow">v0.2.1</a>  <span class="faint">2026-12-11</span>  the bars read a file: no zellij pipe, plain words for behind and ahead
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.2.0" class="yellow">v0.2.0</a>  <span class="faint">2026-12-11</span>  README for the bars, git and memory; pictures from a real session
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.1.0" class="yellow">v0.1.0</a>  <span class="faint">2026-12-08</span>  zellij-claude 0.1.0</pre>
   </div>
 </section>
 
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>ZellijChad is MIT licensed. Built on <a href="https://zellij.dev">zellij</a>; the look and the name tip their hat to <a href="https://nvchad.com">NvChad</a>, the agent states to <a href="https://github.com/ogulcancelik/herdr">herdr</a>. Not affiliated with any of them.</span>
-    <span><a href="https://github.com/Eric-Jalal/ZellijChad">GitHub</a> · <a href="https://github.com/Eric-Jalal/ZellijChad#readme">README</a> · <a href="https://github.com/Eric-Jalal/ZellijChad/issues">Issues</a></span>
-  </div>
+<footer class="eob">
+  <div class="t" aria-hidden="true">~<br>~<br>~</div>
+  <p>"zellijchad.dev" [readonly] · MIT · <a href="https://github.com/Eric-Jalal/ZellijChad">github</a> · <a href="https://github.com/Eric-Jalal/ZellijChad#readme">readme</a> · <a href="https://github.com/Eric-Jalal/ZellijChad/issues">issues</a> · <a href="https://github.com/Eric-Jalal/ZellijChad/releases">releases</a></p>
+  <p>Built on <a href="https://zellij.dev">zellij</a>. The look and the name tip their hat to <a href="https://nvchad.com">NvChad</a>, the agent states to <a href="https://github.com/ogulcancelik/herdr">herdr</a>. Not affiliated with any of them.</p>
 </footer>
+
+<div class="status" id="status">
+  <span class="blk mode"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8.5 12H13"/></svg><span id="sMode">NORMAL</span></span>
+  <span class="blk where"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v7.9h-13z"/></svg><span id="sSec">readme</span></span>
+  <span class="row" id="sRow">
+    <span class="seg blue b wide"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.2" r="1.7"/><circle cx="4" cy="12.8" r="1.7"/><circle cx="12" cy="5.4" r="1.7"/><path d="M4 5v6M12 7.1c0 2.6-4 2-8 4"/></svg>main</span>
+    <span class="seg green wide">v0.4.0</span>
+    <span class="seg dim wide">zellij 0.46.1</span>
+    <span class="seg peach" id="sElse" title="something needs you in tab 3" hidden><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>1</span>
+    <span class="msg" id="sMsg" aria-live="polite"></span>
+    <span class="sp"></span>
+    <span class="keys" id="sKeys"><span class="hint"><b>j k</b>scroll</span><span class="hint"><b>1-8</b>tab</span><span class="hint" id="sAlt" hidden><b>Alt a</b>next</span><span class="hint"><b>:</b>cmd</span><span class="hint"><b>Ctrl g</b><span id="sLock">lock</span></span></span>
+    <button class="seg" type="button" id="sHelp" title="Keys on this page">?</button>
+    <span class="ruler wide" id="sRuler">Top</span>
+  </span>
+  <label class="cmdline" id="sCmd" hidden><span class="mauve b">:</span><input id="cmdIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command"></label>
+</div>
+
+<div class="float" id="help" hidden>
+  <div class="pane" role="dialog" aria-modal="true" aria-labelledby="helpTtl">
+    <span class="ttl" id="helpTtl">help · keys on this page</span>
+    <table class="ls">
+      <tbody>
+        <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td class="dim">scroll down, up</td></tr>
+        <tr><td><kbd>d</kbd> <kbd>u</kbd></td><td class="dim">half a page down, up</td></tr>
+        <tr><td><kbd>g</kbd><kbd>g</kbd> <kbd>G</kbd></td><td class="dim">top, bottom</td></tr>
+        <tr><td><kbd>1</kbd>-<kbd>8</kbd> <kbd>h</kbd> <kbd>l</kbd></td><td class="dim">go to a tab, previous, next</td></tr>
+        <tr><td><kbd>Alt</kbd> <kbd>a</kbd></td><td class="dim">the pane that needs you</td></tr>
+        <tr><td><kbd>y</kbd></td><td class="dim">yank the install commands</td></tr>
+        <tr><td><kbd>t</kbd> <kbd>e</kbd></td><td class="dim">next theme, next edge style</td></tr>
+        <tr><td><kbd>i</kbd> <kbd>s</kbd></td><td class="dim">install, source</td></tr>
+        <tr><td><kbd>:</kbd></td><td class="dim">command line: <code>:help</code> <code>:theme gruvbox</code> <code>:set edges=round</code> <code>:4</code> <code>:q</code></td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>g</kbd></td><td class="dim">lock: keys go to the page, not to zellij. Again to unlock.</td></tr>
+        <tr><td><kbd>Esc</kbd> <kbd>q</kbd></td><td class="dim">close this</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 
 <script>
 (function () {
+  'use strict';
+  var root = document.documentElement;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return document.getElementById(id); }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  /* ---------- the demo ---------- */
   var I = {
-    branch: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.2" r="1.7"/><circle cx="4" cy="12.8" r="1.7"/><circle cx="12" cy="5.4" r="1.7"/><path d="M4 5v6M12 7.1c0 2.6-4 2-8 4"/></svg>',
-    pr: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.6" r="1.7"/><circle cx="4" cy="12.4" r="1.7"/><circle cx="12" cy="12.4" r="1.7"/><path d="M4 5.3v5.4M12 10.7V7a2 2 0 0 0-2-2H8.2m0 0L9.9 3.3M8.2 5l1.7 1.7"/></svg>',
-    folder: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v7.9h-13z"/></svg>',
-    warn: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.8 15 14H1z"/></svg>',
-    bell: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>',
-    dot: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="4"/></svg>',
-    check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',
-    term: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8.5 12H13"/></svg>',
-    lock: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z"/></svg>',
-    spark: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z"/></svg>',
-    done: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm3.1 4.6-3.8 4.6L5 8.6l1-1 1.2 1.1 2.9-3.5z"/></svg>',
-    layers: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 14.5 5 8 8.5 1.5 5zM3 8l5 2.7L13 8l1.5.8L8 12.3 1.5 8.8z"/></svg>'
+    branch: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.2" r="1.7"/><circle cx="4" cy="12.8" r="1.7"/><circle cx="12" cy="5.4" r="1.7"/><path d="M4 5v6M12 7.1c0 2.6-4 2-8 4"/></svg>',
+    pr: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.6" r="1.7"/><circle cx="4" cy="12.4" r="1.7"/><circle cx="12" cy="12.4" r="1.7"/><path d="M4 5.3v5.4M12 10.7V7a2 2 0 0 0-2-2H8.2m0 0L9.9 3.3M8.2 5l1.7 1.7"/></svg>',
+    folder: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v7.9h-13z"/></svg>',
+    warn: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.8 15 14H1z"/></svg>',
+    bell: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>',
+    check: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',
+    term: '<svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8.5 12H13"/></svg>',
+    lock: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z"/></svg>',
+    spark: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z"/></svg>',
+    done: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm3.1 4.6-3.8 4.6L5 8.6l1-1 1.2 1.1 2.9-3.5z"/></svg>',
+    layers: '<svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 14.5 5 8 8.5 1.5 5zM3 8l5 2.7L13 8l1.5.8L8 12.3 1.5 8.8z"/></svg>'
   };
   function s(text, cls, icon) { return '<span class="s ' + (cls || '') + '">' + (icon ? I[icon] : '') + text + '</span>'; }
   function hint(key, label, cls) { return '<span class="hint ' + (cls || '') + '"><b>' + key + '</b>' + label + '</span>'; }
   var keys = '<span class="hint lead mid">Ctrl</span>' + hint('g', 'lock', 'mid') + hint('p', 'pane', 'mid') + hint('t', 'tab', 'lo');
-  var mem = '<span class="s c-mauve hi">memory on</span>';
-  var claudePane = ['<p class="c-peach">✳ Claude Code <span class="c-dim">claude --resume 3e5891ce</span></p>',
+  var mem = '<span class="s mauve hi">memory on</span>';
+  var claudePane = ['<p class="peach">✳ Claude Code <span class="dim">claude --resume 3e5891ce</span></p>',
                     '<p>&gt; split the invoice handler into three</p>',
-                    '<p><span class="c-green">●</span> <b>Update</b>(refunds.go)</p>',
-                    '<p><span class="c-green">●</span> <b>Bash</b>(go test ./...)<span class="c-dim"> &nbsp;ok &nbsp;acme/api/refunds</span></p>'];
-  var prompt = '<p><span class="c-blue">~/code/api</span> <span class="c-mauve">feat/refunds</span></p>';
+                    '<p><span class="green">●</span> <b>Update</b>(refunds.go)</p>',
+                    '<p><span class="green">●</span> <b>Bash</b>(go test ./...)<span class="dim"> &nbsp;ok &nbsp;acme/api/refunds</span></p>'];
+  var prompt = '<p><span class="blue">~/code/api</span> <span class="mauve">feat/refunds</span></p>';
   var S = {
     pr: {
       mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {},
-      left: s('feat/refunds', 'c-blue strong', 'branch') + s('↑1 to push', 'c-blue mid') + s('~1', 'c-yellow lo') + s('?1', 'c-dim lo') +
-            s('#128', 'c-green', 'pr') + s('', 'c-green', 'check') + s('approved', 'c-green hi'),
+      left: s('feat/refunds', 'blue b', 'branch') + s('↑1 to push', 'blue mid') + s('~1', 'yellow lo') + s('?1', 'dim lo') +
+            s('#128', 'green', 'pr') + s('', 'green', 'check') + s('approved', 'green hi'),
       right: keys + mem,
-      p1: claudePane.concat(['<p class="wrapok"><span class="c-green">●</span> Two handlers are done and tested. The invoice path is next.</p>']),
-      p2: [prompt, '<p><span class="c-green">❯</span> git push</p>', '<p class="c-dim">Everything up-to-date</p>'],
+      p1: claudePane.concat(['<p class="wrapok"><span class="green">●</span> Two handlers are done and tested. The invoice path is next.</p>']),
+      p2: [prompt, '<p><span class="green">❯</span> git push</p>', '<p class="dim">Everything up-to-date</p>'],
       cap: 'The branch has a pull request: number 128, checks green, approved. One commit is not pushed yet.'
     },
     behind: {
       mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {},
-      left: s('feat/refunds', 'c-blue strong', 'branch') + s('↓3 behind main', 'c-peach') + s('#128', 'c-green mid', 'pr') + s('auto', 'c-dim hi'),
+      left: s('feat/refunds', 'blue b', 'branch') + s('↓3 behind main', 'peach') + s('#128', 'green mid', 'pr') + s('auto', 'dim hi'),
       right: keys + mem,
-      p1: claudePane.concat(['<p class="wrapok"><span class="c-green">●</span> Waiting for you. Meanwhile main moved on by three commits.</p>']),
-      p2: [prompt, '<p><span class="c-green">❯</span> git status -sb</p>', '<p class="c-dim">## feat/refunds...origin/feat/refunds</p>'],
+      p1: claudePane.concat(['<p class="wrapok"><span class="green">●</span> Waiting for you. Meanwhile main moved on by three commits.</p>']),
+      p2: [prompt, '<p><span class="green">❯</span> git status -sb</p>', '<p class="dim">## feat/refunds...origin/feat/refunds</p>'],
       cap: 'main got three new commits. The work tree is clean, nothing conflicts and no Claude is busy here, so with auto-update on the branch is brought up to date…',
       then: 'updated'
     },
     updated: {
       mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {}, chip: 'behind',
-      left: s('feat/refunds', 'c-blue strong', 'branch') + s('rebased just now', 'c-green') + s('#128', 'c-green mid', 'pr') + s('auto', 'c-dim hi'),
+      left: s('feat/refunds', 'blue b', 'branch') + s('rebased just now', 'green') + s('#128', 'green mid', 'pr') + s('auto', 'dim hi'),
       right: keys + mem,
-      p1: claudePane.concat(['<p class="wrapok"><span class="c-green">●</span> Waiting for you. Meanwhile main moved on by three commits.</p>']),
-      p2: [prompt, '<p><span class="c-green">❯</span> zchad undo</p>', '<p class="c-dim">feat/refunds is back at a1f3c9e</p>'],
+      p1: claudePane.concat(['<p class="wrapok"><span class="green">●</span> Waiting for you. Meanwhile main moved on by three commits.</p>']),
+      p2: [prompt, '<p><span class="green">❯</span> zchad undo</p>', '<p class="dim">feat/refunds is back at a1f3c9e</p>'],
       cap: '…rebased, because it was never pushed. A pushed branch would be merged instead. The old tip is kept, and zchad undo puts it back.'
     },
     conflict: {
-      mode: 'normal', label: 'NORMAL', folder: 'web', tab: 1, marks: {1: ['warn', 'c-red']},
-      left: s('fix/header', 'c-blue strong', 'branch') + s('↓5 behind main', 'c-peach mid') + s('conflicts with main', 'c-red strong', 'warn'),
-      right: keys + s('1', 'c-red', 'warn'),
+      mode: 'normal', label: 'NORMAL', folder: 'web', tab: 1, marks: {1: ['warn', 'red']},
+      left: s('fix/header', 'blue b', 'branch') + s('↓5 behind main', 'peach mid') + s('conflicts with main', 'red b', 'warn'),
+      right: keys + s('1', 'red', 'warn'),
       title: 'web',
-      p1: ['<p><span class="c-blue">~/code/web</span> <span class="c-mauve">fix/header</span></p>', '<p><span class="c-green">❯</span> zchad status</p>',
-           '<p>fix/header, 2 ahead, 5 behind origin/main</p>', '<p class="c-red">would conflict: src/Header.tsx</p>', '<p class="c-dim">auto-update waits: conflict</p>'],
-      p2: ['<p><span class="c-blue">~/code/web</span></p>', '<p><span class="c-green">❯</span> npm run dev</p>', '<p class="c-dim">ready on :5173</p>'],
+      p1: ['<p><span class="blue">~/code/web</span> <span class="mauve">fix/header</span></p>', '<p><span class="green">❯</span> zchad status</p>',
+           '<p>fix/header, 2 ahead, 5 behind origin/main</p>', '<p class="red">would conflict: src/Header.tsx</p>', '<p class="dim">auto-update waits: conflict</p>'],
+      p2: ['<p><span class="blue">~/code/web</span></p>', '<p><span class="green">❯</span> npm run dev</p>', '<p class="dim">ready on :5173</p>'],
       cap: 'Bringing main in would conflict. Nothing was touched: the answer comes from a merge done in memory. The tab keeps its red mark in every session until it is fixed.'
     },
     claude: {
-      mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {0: ['spark', 'c-sky'], 1: ['done', 'c-green'], 2: ['bell', 'c-peach']},
-      left: s('working', 'c-sky', 'spark') + s('feat/refunds', 'c-blue strong', 'branch') + s('#128', 'c-green mid', 'pr'),
-      right: keys + hint('a', 'next', 'mid') + s('', 'c-peach strong', 'bell') + s('', 'c-green', 'done') + mem,
-      p1: claudePane.concat(['<p class="wrapok"><span class="c-green">●</span> Running the tests again…</p>']),
-      p2: [prompt, '<p><span class="c-green">❯</span></p>'],
+      mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {0: ['spark', 'sky'], 1: ['done', 'green'], 2: ['bell', 'peach']},
+      left: s('working', 'sky', 'spark') + s('feat/refunds', 'blue b', 'branch') + s('#128', 'green mid', 'pr'),
+      right: keys + hint('a', 'next', 'mid') + s('', 'peach b', 'bell') + s('', 'green', 'done') + mem,
+      p1: claudePane.concat(['<p class="wrapok"><span class="green">●</span> Running the tests again…</p>']),
+      p2: [prompt, '<p><span class="green">❯</span></p>'],
       cap: 'Three Claude Code sessions, three tabs. This one is working. The one in docs waits for your approval (the bell), the one in web finished while you were away (the check). Alt a goes to the one that needs you, in any session.'
     },
     pane: {
@@ -470,35 +844,35 @@ idle</pre>
       left: hint('n', 'new') + hint('←↓↑→', 'focus', 'mid') + hint('x', 'close') + hint('u', 'reopen closed') + hint('g', 'git', 'hi') +
             hint('m', 'memory', 'hi') + hint('f', 'fullscreen', 'lo') + hint('c', 'rename', 'lo'),
       right: '',
-      p1: claudePane, p2: [prompt, '<p><span class="c-green">❯</span></p>'],
+      p1: claudePane, p2: [prompt, '<p><span class="green">❯</span></p>'],
       cap: 'Inside a mode the bar shows that mode\'s keys, as zellij does. Three are new in pane mode: u reopens the pane you closed, g opens the git menu, m switches Claude\'s memory.'
     },
     locked: {
       mode: 'locked', label: 'LOCKED', folder: 'api', tab: 0, marks: {},
-      left: s('feat/refunds', 'c-blue strong', 'branch') + s('#128', 'c-green', 'pr') + s('', 'c-green', 'check'),
+      left: s('feat/refunds', 'blue b', 'branch') + s('#128', 'green', 'pr') + s('', 'green', 'check'),
       right: '<span class="hint lead">Ctrl</span>' + hint('g', 'unlock'),
-      p1: claudePane, p2: [prompt, '<p><span class="c-green">❯</span></p>'],
+      p1: claudePane, p2: [prompt, '<p><span class="green">❯</span></p>'],
       cap: 'Locked: every key goes to the program in the pane. The block and the session name turn the mode\'s colour, so you can tell from across the room.'
     }
   };
   var TABS = ['api', 'web', 'docs'];
-  var demo = document.getElementById('demo'), tabbar = document.getElementById('tabbar'), statusbar = document.getElementById('statusbar');
-  var p1 = document.getElementById('p1'), p2 = document.getElementById('p2'), p1t = document.getElementById('p1t'), p2t = document.getElementById('p2t');
-  var caption = document.getElementById('caption'), chips = document.querySelectorAll('.chips button');
+  var demo = $('demo'), dTab = $('dTabbar'), dStatus = $('dStatus');
+  var p1 = $('p1'), p2 = $('p2'), p1t = $('p1t'), p2t = $('p2t');
+  var caption = $('caption'), chips = document.querySelectorAll('.scen button');
   var timer = null, auto = null;
 
   function show(name) {
     var st = S[name];
     demo.setAttribute('data-mode', st.mode);
-    var t = '<span class="blk mode cap">' + I.layers + 'dev</span>';
+    var t = '<span class="blk mode">' + I.layers + 'dev</span>';
     TABS.forEach(function (label, i) {
       var m = st.marks[i];
       t += '<span class="tab' + (i === st.tab ? ' on' : '') + '"><b>' + (i + 1) + '</b>' + label +
            (m ? '<span class="' + m[1] + '" style="display:inline-flex">' + I[m[0]] + '</span>' : '') + '</span>';
     });
-    tabbar.innerHTML = t + '<span class="sp"></span><span class="hint mid"><b>Alt []</b>base</span>';
-    statusbar.innerHTML = '<span class="blk mode cap">' + (st.mode === 'locked' ? I.lock : I.term) + st.label + '</span>' +
-      '<span class="blk raised cap hi">' + I.folder + st.folder + '</span><span class="fade" style="display:inline-flex;margin-left:6px">' + st.left +
+    dTab.innerHTML = t + '<span class="sp"></span><span class="hint mid"><b>Alt []</b>base</span>';
+    dStatus.innerHTML = '<span class="blk mode">' + (st.mode === 'locked' ? I.lock : I.term) + st.label + '</span>' +
+      '<span class="blk raised hi">' + I.folder + st.folder + '</span><span class="fade" style="display:inline-flex;margin-left:6px">' + st.left +
       '</span><span class="sp"></span><span style="display:inline-flex">' + st.right + '</span>';
     p1t.textContent = st.title || 'Split the invoice handler';
     p2t.textContent = st.folder;
@@ -511,26 +885,281 @@ idle</pre>
     if (st.then) { timer = setTimeout(function () { show(st.then); }, 2600); }
   }
   chips.forEach(function (b) {
-    b.addEventListener('click', function () { clearInterval(auto); show(b.getAttribute('data-s')); });
+    b.addEventListener('click', function () { clearInterval(auto); auto = null; show(b.getAttribute('data-s')); });
   });
   show('pr');
-  var order = ['behind', 'conflict', 'claude', 'pane', 'locked', 'pr'], at = 0;
-  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-    auto = setInterval(function () { show(order[at % order.length]); at += 1; }, 6500);
+  var order = ['behind', 'conflict', 'claude', 'pane', 'locked', 'pr'], at = 0, demoSeen = true;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { demoSeen = es[0].isIntersecting; }).observe(demo);
+  }
+  if (!REDUCED) {
+    auto = setInterval(function () {
+      if (document.hidden || !demoSeen) return;
+      show(order[at % order.length]); at += 1;
+    }, 6500);
   }
 
-  var copy = document.getElementById('copy');
-  copy.addEventListener('click', function () {
-    var text = 'git clone https://github.com/Eric-Jalal/ZellijChad\ncd ZellijChad\n./install.sh\n';
-    function done() { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1600); }
+  /* ---------- themes and edges ---------- */
+  var THEMES = ['mocha', 'latte', 'tokyo-night', 'gruvbox'];
+  var EDGES = ['flat', 'round', 'slant', 'arrow'];
+  function currentTheme() {
+    var t = root.getAttribute('data-theme');
+    if (t) return t;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'latte' : 'mocha';
+  }
+  function setTheme(t) {
+    if (THEMES.indexOf(t) < 0) return false;
+    root.setAttribute('data-theme', t);
+    store('zc-theme', t);
+    $('themeName').textContent = t;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--mantle').trim());
+    return true;
+  }
+  function nextTheme() { var t = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]; setTheme(t); flash('colorscheme ' + t); }
+  $('themeName').textContent = currentTheme();
+  $('themeBtn').addEventListener('click', nextTheme);
+
+  var edgeBtns = document.querySelectorAll('.edges button');
+  function setEdges(e) {
+    if (EDGES.indexOf(e) < 0) return false;
+    root.setAttribute('data-edges', e);
+    store('zc-edges', e);
+    $('edgeVal').textContent = e;
+    edgeBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-e') === e ? 'true' : 'false'); });
+    return true;
+  }
+  setEdges(root.getAttribute('data-edges') || 'flat');
+  edgeBtns.forEach(function (b) { b.addEventListener('click', function () { setEdges(b.getAttribute('data-e')); }); });
+  function nextEdges() { var e = EDGES[(EDGES.indexOf(root.getAttribute('data-edges')) + 1) % EDGES.length]; setEdges(e); flash('edges = ' + e); }
+
+  /* ---------- the status bar ---------- */
+  var sMsg = $('sMsg'), msgTimer = null;
+  function flash(text, err) {
+    sMsg.textContent = text;
+    sMsg.className = 'msg' + (err ? ' err' : '');
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { sMsg.textContent = ''; }, 3200);
+  }
+  var mode = 'normal';
+  function setMode(m) {
+    mode = m;
+    if (m === 'normal') root.removeAttribute('data-mode'); else root.setAttribute('data-mode', m);
+    $('sMode').textContent = m === 'cmd' ? 'COMMAND' : m.toUpperCase();
+    $('sLock').textContent = m === 'locked' ? 'unlock' : 'lock';
+  }
+  function toggleLock() {
+    if (mode === 'locked') { setMode('normal'); flash('unlocked'); }
+    else { setMode('locked'); flash('locked: keys go to the page. Ctrl g unlocks'); }
+  }
+
+  /* ---------- tabs, focus, sizes ---------- */
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section'));
+  var tabLinks = Array.prototype.slice.call(document.querySelectorAll('.tabs a'));
+  var panes = Array.prototype.slice.call(document.querySelectorAll('main .pane'));
+  var active = -1, focused = null, ticking = false;
+  var attention = true;   // tab 3 needs you until you look at it
+  $('agentsMark').hidden = false; $('sElse').hidden = false; $('sAlt').hidden = false;
+  function seen() {
+    if (!attention) return;
+    attention = false;
+    $('agentsMark').hidden = true; $('sElse').hidden = true; $('sAlt').hidden = true;
+  }
+  function setActive(i) {
+    if (i === active) return;
+    active = i;
+    tabLinks.forEach(function (a, j) { if (j === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    var link = tabLinks[i], strip = link && link.parentNode;
+    if (strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = link.offsetLeft - strip.offsetLeft - 40;
+    $('sSec').textContent = sections[i].id;
+    if (sections[i].id === 'agents') setTimeout(function () { if (sections[active].id === 'agents') seen(); }, 1200);
+  }
+  function update() {
+    ticking = false;
+    var y = window.innerHeight * 0.38, idx = 0;
+    sections.forEach(function (s, i) { if (s.getBoundingClientRect().top <= y) idx = i; });
+    var docH = document.documentElement.scrollHeight, bottom = window.scrollY + window.innerHeight;
+    if (bottom >= docH - 4) idx = sections.length - 1;
+    setActive(idx);
+    var best = null, bd = Infinity;
+    panes.forEach(function (p) {
+      var r = p.getBoundingClientRect();
+      var d = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0);
+      if (d < bd) { bd = d; best = p; }
+    });
+    if (best !== focused) {
+      if (focused) focused.classList.remove('focus');
+      if (best) best.classList.add('focus');
+      focused = best;
+    }
+    var max = docH - window.innerHeight;
+    $('sRuler').textContent = max <= 0 ? 'All' : window.scrollY <= 2 ? 'Top' : window.scrollY >= max - 2 ? 'Bot' :
+      Math.round(window.scrollY / max * 100) + '%';
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+
+  // each pane's size in cells, top right of its frame, like a terminal would report it
+  var probe = document.createElement('span');
+  probe.textContent = '0000000000';
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:inherit';
+  document.body.appendChild(probe);
+  function sizes() {
+    var cw = probe.getBoundingClientRect().width / 10 || 8.7;
+    var lh = parseFloat(getComputedStyle(document.body).lineHeight) || 24;
+    panes.forEach(function (p) {
+      var sz = p.querySelector(':scope > .sz');
+      if (sz) sz.textContent = Math.floor(p.clientWidth / cw) + 'x' + Math.floor(p.clientHeight / lh);
+    });
+  }
+  var sizeTimer = null;
+  function sizesSoon() { clearTimeout(sizeTimer); sizeTimer = setTimeout(sizes, 120); }
+  window.addEventListener('resize', sizesSoon);
+  document.querySelectorAll('details').forEach(function (d) { d.addEventListener('toggle', sizesSoon); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizes);
+  window.addEventListener('load', sizes);
+  sizes();
+  update();
+
+  function go(n) {
+    var s = sections[n - 1];
+    if (!s) return;
+    s.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  }
+  function nextAttention() {
+    if (!attention) { flash('nothing needs you'); return; }
+    var p = $('agentsList');
+    p.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+    p.classList.add('ping');
+    setTimeout(function () { p.classList.remove('ping'); seen(); }, 1400);
+  }
+
+  /* ---------- yank ---------- */
+  var INSTALL = 'git clone https://github.com/Eric-Jalal/ZellijChad\ncd ZellijChad\n./install.sh\n';
+  function yank() {
+    function ok() { flash('3 lines yanked'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () {});
+      navigator.clipboard.writeText(INSTALL).then(ok, function () { flash('E353: Nothing in register "', true); });
     } else {
       var ta = document.createElement('textarea');
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) {}
+      ta.value = INSTALL; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); ok(); } catch (e) { flash('E353: Nothing in register "', true); }
       document.body.removeChild(ta);
     }
+  }
+  $('yank').addEventListener('click', yank);
+
+  /* ---------- help ---------- */
+  var help = $('help'), lastFocus = null;
+  function openHelp() { lastFocus = document.activeElement; help.hidden = false; help.querySelector('.pane').setAttribute('tabindex', '-1'); help.querySelector('.pane').focus(); }
+  function closeHelp() { help.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  $('helpBtn').addEventListener('click', openHelp);
+  $('sHelp').addEventListener('click', openHelp);
+  help.addEventListener('click', function (e) { if (e.target === help) closeHelp(); });
+
+  /* ---------- the command line ---------- */
+  var sRow = $('sRow'), sCmd = $('sCmd'), cmdIn = $('cmdIn');
+  var NAMES = sections.map(function (s) { return s.id; });
+  function openCmd() {
+    setMode('cmd');
+    sRow.hidden = true; sRow.style.display = 'none';
+    sCmd.hidden = false;
+    cmdIn.value = '';
+    cmdIn.focus();
+  }
+  function closeCmd() {
+    sCmd.hidden = true;
+    sRow.hidden = false; sRow.style.display = '';
+    cmdIn.blur();
+    setMode('normal');
+  }
+  var CMDS = {
+    help: openHelp, h: openHelp,
+    q: function () { flash('E37: No write since last change (add ! to override)', true); },
+    'q!': function () { flash("you can't quit a website. Ctrl q quits zellij, though."); },
+    qa: function () { flash('E37: No write since last change (add ! to override)', true); },
+    wq: function () { flash("E45: 'readonly' option is set (add ! to override)", true); },
+    w: function () { flash("E45: 'readonly' option is set (add ! to override)", true); },
+    x: function () { flash("E45: 'readonly' option is set (add ! to override)", true); },
+    theme: function (a) { if (!a) { flash('themes: ' + THEMES.join(' ')); return; } if (!setTheme(a)) flash('E185: Cannot find color scheme \'' + a + '\'', true); },
+    set: function (a) {
+      var m = /^edges=(\w+)$/.exec(a || '');
+      if (m) { if (!setEdges(m[1])) flash('E474: Invalid argument: ' + a, true); return; }
+      flash(a ? 'E518: Unknown option: ' + a : 'edges=' + root.getAttribute('data-edges'), !!a);
+    },
+    yank: yank, y: yank,
+    lock: toggleLock,
+    gh: function () { window.open('https://github.com/Eric-Jalal/ZellijChad', '_blank', 'noopener'); },
+    sudo: function () { flash('zchad is not in the sudoers file. This incident will be reported.', true); },
+    zchad: function () { flash('zchad runs in your terminal, not in this page: ./install.sh'); },
+    zellij: function () { flash('you are looking at it. sort of.'); }
+  };
+  CMDS.colo = CMDS.colorscheme = CMDS.theme;
+  CMDS.github = CMDS.source = CMDS.gh;
+  NAMES.forEach(function (n, i) { CMDS[n] = function () { go(i + 1); }; });
+  function run(line) {
+    var m = /^\s*(\S+)\s*(.*?)\s*$/.exec(line);
+    if (!m) return;
+    var name = m[1], arg = m[2];
+    if (/^\d+$/.test(name)) { var n = +name; if (n >= 1 && n <= sections.length) go(n); else flash('E16: Invalid range', true); return; }
+    var f = CMDS[name];
+    if (f) f(arg); else flash('E492: Not an editor command: ' + line.trim(), true);
+  }
+  cmdIn.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var v = cmdIn.value; closeCmd(); run(v); e.preventDefault(); }
+    else if (e.key === 'Escape') { closeCmd(); e.preventDefault(); }
+    else if (e.key === 'Backspace' && cmdIn.value === '') { closeCmd(); e.preventDefault(); }
+    else if (e.key === 'Tab') {
+      e.preventDefault();
+      var v = cmdIn.value, sp = v.indexOf(' ');
+      var pool = sp < 0 ? Object.keys(CMDS) : (/^(theme|colo|colorscheme)$/.test(v.slice(0, sp)) ? THEMES.map(function (t) { return v.slice(0, sp + 1) + t; }) :
+                 v.slice(0, sp) === 'set' ? EDGES.map(function (x) { return 'set edges=' + x; }) : []);
+      var hits = pool.filter(function (c) { return c.indexOf(v) === 0; }).sort();
+      if (hits.length === 1) cmdIn.value = hits[0] + (sp < 0 ? ' ' : '');
+      else if (hits.length > 1) { cmdIn.value = hits.reduce(function (a, b) { var i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(0, i); }); }
+    }
+  });
+  cmdIn.addEventListener('blur', function () { if (!sCmd.hidden) setTimeout(function () { if (document.activeElement !== cmdIn) closeCmd(); }, 0); });
+
+  /* ---------- keys ---------- */
+  var pendingG = 0;
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.isComposing) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'g' || e.key === 'G')) { toggleLock(); e.preventDefault(); return; }
+    if (!help.hidden) { if (e.key === 'Escape' || e.key === 'q' || e.key === '?') { closeHelp(); e.preventDefault(); } return; }
+    if (mode === 'locked') return;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyA') { nextAttention(); e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, step = REDUCED ? 'auto' : 'smooth', handled = true;
+    if (k === 'g') {
+      if (pendingG && Date.now() - pendingG < 600) { window.scrollTo({ top: 0, behavior: step }); pendingG = 0; }
+      else pendingG = Date.now();
+      e.preventDefault(); return;
+    }
+    pendingG = 0;
+    switch (k) {
+      case 'j': window.scrollBy({ top: 72, behavior: step }); break;
+      case 'k': window.scrollBy({ top: -72, behavior: step }); break;
+      case 'd': window.scrollBy({ top: window.innerHeight / 2, behavior: step }); break;
+      case 'u': window.scrollBy({ top: -window.innerHeight / 2, behavior: step }); break;
+      case 'G': window.scrollTo({ top: document.documentElement.scrollHeight, behavior: step }); break;
+      case 'h': go(Math.max(1, active)); break;
+      case 'l': go(Math.min(sections.length, active + 2)); break;
+      case 'y': yank(); break;
+      case 't': nextTheme(); break;
+      case 'e': nextEdges(); break;
+      case 'i': go(7); break;
+      case 's': window.open('https://github.com/Eric-Jalal/ZellijChad', '_blank', 'noopener'); break;
+      case '?': openHelp(); break;
+      case ':': openCmd(); break;
+      case 'Escape': flash(''); break;
+      default:
+        if (/^[1-8]$/.test(k)) go(+k); else handled = false;
+    }
+    if (handled) e.preventDefault();
   });
 })();
 </script>
