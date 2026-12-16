@@ -33,7 +33,7 @@ def quiet_options():
     version = tuple(int(x) for x in re.findall(r"\d+", out[-1])[:3]) if out else (0, 0, 0)
     if version >= (0, 46, 0):
         # the desktop setup screen and the session card are floating panes that take the focus
-        lines += ["show_setup_screen false", 'startup_card "never"']
+        lines += ["show_setup_screen false", 'attention {', '    startup_card "never"', '}']
     return "\n".join(lines) + "\n"
 
 

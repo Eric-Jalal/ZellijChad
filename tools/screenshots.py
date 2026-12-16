@@ -14,7 +14,7 @@ import argparse, json, os, stat, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tests"))
-from harness import Client, ZC_PATH, load_zc  # noqa: E402
+from harness import Client, ZC_PATH, load_zc, quiet_options  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--dev", action="store_true")
@@ -131,7 +131,10 @@ right = "\n".join([
     " %s~/code/api%s %sfeat/refunds%s" % (BLUE, R, MAUVE, R), " %s❯%s " % (GREEN, R), ""])
 write(os.path.join(WORK, "left.txt"), left)
 write(os.path.join(WORK, "right.txt"), right)
-show = "cat %s; exec sleep 100000"
+# what Claude Code's hooks tell zellij through zchad-state, written here by the panes themselves:
+# the agent on screen works, one in "web" waits for an approval, the one in "docs" finished unseen
+STATUS = "printf '\\\\033]7501;state=%s:app=claude\\\\007'; "
+show = STATUS % "working" + "cat %s; exec sleep 100000"
 layout = os.path.join(WORK, "scene.kdl")
 write(layout, '''layout {
     default_tab_template {
@@ -145,11 +148,12 @@ write(layout, '''layout {
             pane name="api" cwd="%(api)s" command="sh" { args "-c" "%(right)s"; }
         }
     }
-    tab name="web" { pane cwd="%(web)s" command="sh" { args "-c" "exec sleep 100000"; }; }
-    tab name="docs" { pane cwd="%(work)s" command="sh" { args "-c" "exec sleep 100000"; }; }
+    tab name="web" { pane cwd="%(web)s" command="sh" { args "-c" "%(blocked)sexec sleep 100000"; }; }
+    tab name="docs" { pane cwd="%(work)s" command="sh" { args "-c" "sleep 3; %(done)sexec sleep 100000"; }; }
 }
 ''' % {"api": api, "web": web, "work": WORK, "left": show % os.path.join(WORK, "left.txt"),
-       "right": show % os.path.join(WORK, "right.txt")})
+       "right": "cat %s; exec sleep 100000" % os.path.join(WORK, "right.txt"),
+       "blocked": STATUS % "blocked:kind=permission", "done": STATUS % "done"})
 
 
 def zellij_config():
@@ -159,7 +163,7 @@ def zellij_config():
     cfg = os.path.join(WORK, "config.kdl")
     with open(cfg, "w") as f:
         f.write(subprocess.run(["zellij", "setup", "--dump-config"], capture_output=True, text=True).stdout)
-        f.write('show_release_notes false\nshow_startup_tips false\ntheme "catppuccin-mocha"\n')
+        f.write(quiet_options() + 'theme "catppuccin-mocha"\n')
     subprocess.run([sys.executable, os.path.join(HERE, "..", "install", "patch_config.py"), cfg,
                     "--plugins", plugins], check=True)
     subprocess.run([sys.executable, os.path.join(HERE, "..", "install", "permissions.py"), "add",
@@ -205,6 +209,9 @@ def scene(cols, rows):
     wait_for("#128", lambda: c.row(-1))
     wait_for("3 behind main", lambda: c.row(-1))
     c.pump(3)
+    if load_zc().native_attention():
+        c.action("dismiss-info-popups")  # zellij 0.46's own notice of the agents' states
+        c.pump(1)
     return c, shot, wait_for
 
 
@@ -218,7 +225,13 @@ try:
     c.key(b"\x1bg", 0.5)
     wait_for("Auto-update", lambda: "\n".join(c.rows()), 15)
     c.pump(1.5)
-    shot("menu.png", 5, 29, 33, 117)
+    # the menu's frame, wherever zellij put it: its title row and corners
+    rows = c.rows()
+    top = next(i for i, r in enumerate(rows) if "ZellijChad" in r)
+    left = min(rows[top].find(ch) for ch in "┌╭" if ch in rows[top])
+    right = max(rows[top].rfind(ch) for ch in "┐╮" if ch in rows[top]) + 1
+    bottom = next(i for i in range(top + 1, len(rows)) if rows[i][left:left + 1] in ("└", "╰")) + 1
+    shot("menu.png", top, bottom, left, right)
 finally:
     c.close()
 time.sleep(2)
