@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZellijChad: a zellij status bar that knows git</title>
-<meta name="description" content="A status bar and tab bar for zellij that show the branch, how far it is behind main, the pull request and its checks, and which Claude Code session is waiting for you. Keeps branches up to date when that is safe.">
+<meta name="description" content="A status bar and tab bar for zellij that show the branch, how far it is behind main, the pull request and its checks, and what every Claude Code session is doing: working, waiting for your approval, done. Keeps branches up to date when that is safe.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#11111b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ZellijChad: a zellij status bar that knows git">
-<meta property="og:description" content="Branch, pull request, conflict forecast and Claude Code sessions in zellij's bars. Plugins for stock zellij, not a fork.">
+<meta property="og:description" content="Branch, pull request, conflict forecast and what every Claude Code agent is doing, in zellij's bars. Plugins for stock zellij 0.46, not a fork.">
 <meta property="og:image" content="https://eric-jalal.github.io/ZellijChad/hero.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -73,7 +73,7 @@ h1 b{color:var(--accent)}
 
 /* the terminal: always in the catppuccin-mocha colours of the screenshots */
 .term{--t-crust:#11111b;--t-mantle:#181825;--t-base:#1e1e2e;--t-raised:#2a2b3d;--t-text:#cdd6f4;--t-dim:#8c92ac;--t-faint:#6c7086;
-  --t-blue:#89b4fa;--t-green:#a6e3a1;--t-mauve:#cba6f7;--t-peach:#fab387;--t-red:#f38ba8;--t-yellow:#f9e2af;--mode:var(--t-blue);
+  --t-blue:#89b4fa;--t-green:#a6e3a1;--t-mauve:#cba6f7;--t-peach:#fab387;--t-red:#f38ba8;--t-yellow:#f9e2af;--t-sky:#89dceb;--mode:var(--t-blue);
   container-type:inline-size;margin:38px auto 0;max-width:1000px;text-align:left;background:var(--t-base);color:var(--t-text);
   border-radius:12px;box-shadow:var(--shadow);overflow:hidden;font:500 13px/1.55 var(--mono)}
 .term[data-mode="pane"]{--mode:var(--t-green)}
@@ -84,19 +84,16 @@ h1 b{color:var(--accent)}
 .bar{display:flex;align-items:stretch;height:26px;line-height:26px;background:var(--t-mantle);white-space:nowrap;overflow:hidden}
 .bar .sp{flex:1}
 .blk{position:relative;padding:0 11px;display:inline-flex;align-items:center;gap:6px}
-.blk.cap::after{content:"";position:absolute;left:100%;top:0;bottom:0;width:10px;background:inherit;clip-path:polygon(0 0,100% 0,0 100%)}
 .blk.mode{background:var(--mode);color:var(--t-crust);font-weight:700;transition:background .25s}
-.blk.raised{background:var(--t-raised);padding-left:19px;margin-right:12px}
+.blk.raised{background:var(--t-raised);margin-right:4px}
 .tab{padding:0 12px 0 14px;color:var(--t-dim);display:inline-flex;align-items:center;gap:6px}
 .tab b{font-weight:500;color:var(--t-faint)}
-.tab.on{background:var(--t-raised);color:var(--t-text);font-weight:700;position:relative;margin:0 10px 0 8px;padding-left:16px}
+.tab.on{background:var(--t-raised);color:var(--t-text);font-weight:700;margin:0 4px 0 6px}
 .tab.on b{color:var(--mode)}
-.tab.on::before{content:"";position:absolute;right:100%;top:0;bottom:0;width:10px;background:inherit;clip-path:polygon(100% 0,100% 100%,0 100%)}
-.tab.on::after{content:"";position:absolute;left:100%;top:0;bottom:0;width:10px;background:inherit;clip-path:polygon(0 0,100% 0,0 100%)}
 .s{padding:0 5px;display:inline-flex;align-items:center;gap:5px}
 .s svg,.tab svg,.blk svg{width:13px;height:13px;flex:none}
 .c-blue{color:var(--t-blue)}.c-green{color:var(--t-green)}.c-peach{color:var(--t-peach)}.c-red{color:var(--t-red)}
-.c-mauve{color:var(--t-mauve)}.c-yellow{color:var(--t-yellow)}.c-dim{color:var(--t-dim)}.c-faint{color:var(--t-faint)}
+.c-mauve{color:var(--t-mauve)}.c-yellow{color:var(--t-yellow)}.c-dim{color:var(--t-dim)}.c-faint{color:var(--t-faint)}.c-sky{color:var(--t-sky)}
 .strong{font-weight:700}
 .hint{padding:0 7px;color:var(--t-dim)}
 .hint b{color:var(--t-blue);font-weight:700;margin-right:5px}
@@ -133,6 +130,7 @@ h2{font:800 clamp(26px,4vw,36px)/1.15 var(--sans);letter-spacing:-.02em;margin:0
 .ico{width:38px;height:38px;border-radius:10px;background:var(--raised);display:grid;place-items:center;color:var(--c,var(--accent))}
 .ico svg{width:19px;height:19px}
 .two{display:grid;gap:28px;align-items:center}
+.two>*{min-width:0}
 @media (min-width:900px){.two{grid-template-columns:1fr 1fr}.two.flip>:first-child{order:2}}
 .shot{border-radius:12px;box-shadow:var(--shadow);display:block;max-width:100%;height:auto;background:#1e1e2e}
 figure{margin:0}
@@ -181,6 +179,7 @@ footer a{color:var(--muted)}
     </a>
     <div class="links">
       <a href="#bars">The bars</a>
+      <a href="#agents">Agents</a>
       <a href="#git">Git</a>
       <a href="#claude">Claude Code</a>
       <a href="#keys">Keys</a>
@@ -194,8 +193,8 @@ footer a{color:var(--muted)}
   <div class="wrap">
     <div class="pill"><i></i>plugins for stock zellij · MIT</div>
     <h1>Zellij<b>Chad</b></h1>
-    <p class="tag">The zellij status bar, if it knew git.</p>
-    <p class="sub">A status bar and a tab bar that show the branch you are on, how far it is behind main, the pull request and its checks, and which Claude Code session is waiting for you. Branches stay up to date when that is safe. When it is not, you get a red mark instead of a surprise.</p>
+    <p class="tag">The zellij status bar, if it knew git and your agents.</p>
+    <p class="sub">A status bar and a tab bar that show the branch you are on, how far it is behind main, the pull request and its checks, and what every Claude Code session is doing: working, waiting for your approval, done. One key takes you to the one that needs you. Branches stay up to date when that is safe; when it is not, you get a red mark instead of a surprise.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Install</a>
       <a class="btn" href="https://github.com/Eric-Jalal/ZellijChad">
@@ -217,7 +216,7 @@ footer a{color:var(--muted)}
       <button type="button" data-s="pr">Pull request</button>
       <button type="button" data-s="behind">Behind main</button>
       <button type="button" data-s="conflict">Conflict</button>
-      <button type="button" data-s="claude">Claude asks</button>
+      <button type="button" data-s="claude">Agents</button>
       <button type="button" data-s="pane">Pane mode</button>
       <button type="button" data-s="locked">Locked</button>
     </div>
@@ -231,12 +230,12 @@ footer a{color:var(--muted)}
   <div class="wrap">
     <div class="eyebrow">The bars</div>
     <h2>One line that answers what you would otherwise type</h2>
-    <p class="lede">zellij's own status bar knows modes and keys. This one also knows the pane you are in: its folder, its branch, its pull request. Flat text, a block for the mode, slanted edges, colours from your zellij theme.</p>
+    <p class="lede">zellij's own status bar knows modes and keys. This one also knows the pane you are in: its folder, what its agent is doing, its branch, its pull request. Flat text, a block for the mode, flat edges that look the same in every terminal, colours from your zellij theme.</p>
     <div class="grid">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-12 6"/></svg></div><h3>Branch and standing</h3><p>The branch, <code>↓3 behind main</code>, <code>↑1 to push</code>, staged, changed and untracked files. Per pane, not per tab.</p></div>
       <div class="card"><div class="ico" style="--c:var(--green)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-3m0 0 2.5-2.5M12 7l2.5 2.5"/></svg></div><h3>Pull request and checks</h3><p>Number, checks, review, and whether GitHub sees a conflict. One key opens it, or the page that creates it.</p></div>
       <div class="card"><div class="ico" style="--c:var(--red)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg></div><h3>Conflicts, before you merge</h3><p>A red warning in the status bar and a mark on the tab, in every session, while the branch is still yours to fix.</p></div>
-      <div class="card"><div class="ico" style="--c:var(--mauve)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2 2 0 0 0 4 0"/></svg></div><h3>Tabs that say who needs you</h3><p>Ten Claude Code sessions in ten tabs: a mark shows which one is working, which one asks, which one finished since you last looked.</p></div>
+      <div class="card"><div class="ico" style="--c:var(--mauve)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9zM10 20a2 2 0 0 0 4 0"/></svg></div><h3>Tabs that say who needs you</h3><p>Ten Claude Code sessions in ten tabs: a mark shows which one is working, which one waits for your approval, which one finished since you last looked. <kbd>Alt</kbd> <kbd>a</kbd> goes there.</p></div>
       <div class="card"><div class="ico" style="--c:var(--peach)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></div><h3>Reopen what you closed</h3><p>A pane or a whole tab comes back in the same place and directory, splits and sizes included. The last 30 closes are remembered.</p></div>
       <div class="card"><div class="ico" style="--c:var(--teal)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Sessions that survive</h3><p>After a crash or a reboot, <code>zellij attach</code> brings the tabs back and every Claude Code pane resumes its own conversation.</p></div>
     </div>
@@ -246,6 +245,7 @@ footer a{color:var(--muted)}
       <table class="legend">
         <tr><td><span style="color:var(--blue)">NORMAL</span> <span style="color:var(--green)">PANE</span> <span style="color:var(--red)">LOCKED</span></td><td>The mode, as a block in the mode's colour. The session name in the tab bar takes the same colour.</td></tr>
         <tr><td>api</td><td>The folder or repository the focused pane works in.</td></tr>
+        <tr><td style="color:var(--teal)">working</td><td>What the agent in the focused pane is doing: <code>working</code>, <code>needs approval</code>, <code>has a question</code>, <code>failed</code>.</td></tr>
         <tr><td style="color:var(--blue)">feat/refunds</td><td>The branch, or <code>@a1b2c3d</code> when detached.</td></tr>
         <tr><td style="color:var(--peach)">↓3 behind main</td><td>Three commits behind its base: the pull request's base branch, else the default branch.</td></tr>
         <tr><td>↑1 to push &nbsp;↓2 to pull</td><td>Against the branch's own copy on the remote.</td></tr>
@@ -253,10 +253,40 @@ footer a{color:var(--muted)}
         <tr><td style="color:var(--green)">#128 ✓ approved</td><td>The pull request, its checks and its review.</td></tr>
         <tr><td style="color:var(--red)">▲ conflicts with main</td><td>Bringing the base in would conflict. Nothing has been touched.</td></tr>
         <tr><td style="color:var(--green)">rebased 2m ago</td><td>ZellijChad just brought the branch up to date.</td></tr>
+        <tr><td><span style="color:var(--peach)">bell</span> <span style="color:var(--green)">check</span> <span style="color:var(--red)">cross</span></td><td>At the right end: agents in other panes and sessions that need you, are done or failed, with a count. Behind a tab's name: the same for that tab.</td></tr>
         <tr><td>memory on</td><td>The memory of the Claude Code session in the pane.</td></tr>
       </table>
     </div>
-    <p class="lede" style="margin-top:16px">In a narrow terminal the least important pieces go first: file counts, then the long labels, then the direct keys. The branch, the pull request and warnings stay. Narrow this window and the demo above does the same.</p>
+    <p class="lede" style="margin-top:16px">In a narrow terminal the least important pieces go first: file counts, then the long labels, then the direct keys. The branch, the pull request, the agent's state and warnings stay. Narrow this window and the demo above does the same.</p>
+  </div>
+</section>
+
+<section id="agents">
+  <div class="wrap">
+    <div class="eyebrow">Agents</div>
+    <h2>Never hunt for the stuck one</h2>
+    <div class="two">
+      <div>
+        <p class="lede" style="margin-bottom:0">zellij 0.46 tracks what every pane needs and rolls it up to tabs and sessions. ZellijChad tells it what each Claude Code session is doing, from Claude Code's own hooks: working when you send a prompt, <b>needs approval</b> when a permission dialog opens, <b>has a question</b> when it asks you something, done when the turn ends.</p>
+        <ul class="ticks">
+          <li><b>Everywhere at once:</b> the status bar, the tab bar, zellij's frame markers, its inbox and desktop notifications.</li>
+          <li><b><kbd>Alt</kbd> <kbd>a</kbd></b> goes to the pane that needs you, in whichever session it is.</li>
+          <li><b><code>zchad agents</code></b> lists every session with its state, branch and pull request; <code>--json</code> for scripts and for other agents.</li>
+          <li><b><code>zchad send</code></b> types a prompt into another agent's pane, and refuses while it waits on a permission dialog. <b><code>zchad wait</code></b> returns when its turn ends.</li>
+        </ul>
+        <p class="lede" style="margin:18px 0 0">The idea of a terminal that knows what its agents are doing comes from <a href="https://github.com/ogulcancelik/herdr">herdr</a>. ZellijChad brings it to zellij, next to the git side.</p>
+      </div>
+      <div class="install" style="margin:0">
+<pre><span class="p">$ </span>zchad agents
+PANE     TAB    STATE           BRANCH           PR
+work:12  api    <span style="color:var(--peach)">needs approval</span>  feat/refunds ↓3  #128 ✓
+work:15  web    <span style="color:#89dceb">working</span>         fix/header
+eric:3   docs   <span style="color:var(--green)">done</span>            main
+<span class="p">$ </span>zchad send work:15 "run the tests again"
+<span class="p">$ </span>zchad wait work:15
+idle</pre>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -277,7 +307,7 @@ footer a{color:var(--muted)}
         <p class="lede" style="margin:18px 0 0">Auto-update is off until you turn it on, for everything or for one repository. With two GitHub accounts on one machine, a rule per remote says which command asks about pull requests and which repositories are left alone.</p>
       </div>
       <figure>
-        <img class="shot" src="menu.png" width="776" height="524" loading="lazy" alt="The pane menu: branch, standing against origin/main, changes, pull request, auto-update, memory, and keys to update, fetch, open the pull request and switch memory">
+        <img class="shot" src="menu.png" width="722" height="482" loading="lazy" alt="The pane menu: branch, standing against origin/main, changes, pull request, auto-update, memory, and keys to update, fetch, open the pull request and switch memory">
         <figcaption>The pane menu, <kbd>Alt</kbd> <kbd>g</kbd>: update now, auto-update, fetch, open the pull request, undo.</figcaption>
       </figure>
     </div>
@@ -295,10 +325,10 @@ footer a{color:var(--muted)}
       <div class="card"><h3 style="margin-top:0">Claude hears about it</h3><p>After an update, or when a conflict appears, the session is told on its next prompt and reads files again.</p></div>
       <div class="card"><h3 style="margin-top:0">Memory per session</h3><p><kbd>Ctrl</kbd> <kbd>p</kbd> then <kbd>m</kbd> switches the memory of that one session off or on. The menu chooses where it lives.</p></div>
       <div class="card"><h3 style="margin-top:0">The same line inside Claude Code</h3><p>Branch, standing and pull request in Claude Code's own status line.</p></div>
-      <div class="card"><h3 style="margin-top:0">Who needs you</h3><p>A mark on the tab: working, asking, done since you last looked. Right after an interrupt too.</p></div>
+      <div class="card"><h3 style="margin-top:0">Who needs you</h3><p>Working, needs approval, has a question, done since you last looked: on the tab, in the status bar, in zellij's inbox. <kbd>Alt</kbd> <kbd>a</kbd> takes you there.</p></div>
     </div>
     <figure style="margin-top:30px">
-      <img class="shot" src="hero.png" width="1370" height="734" loading="lazy" alt="A real zellij session with ZellijChad: a tab with a conflict mark, a Claude Code pane, and a status bar with the mode, folder, branch, 3 behind main and pull request 128" style="margin:0 auto">
+      <img class="shot" src="hero.png" width="1370" height="734" loading="lazy" alt="A real zellij session with ZellijChad: tabs marked with a working agent, a conflict and an agent that needs approval, and a finished agent; a Claude Code pane; a status bar with the mode, folder, the agent working, branch, 3 behind main and pull request 128" style="margin:0 auto">
       <figcaption>A real session, drawn from a live zellij by the repository's screenshot tool.</figcaption>
     </figure>
   </div>
@@ -307,10 +337,11 @@ footer a{color:var(--muted)}
 <section id="keys">
   <div class="wrap">
     <div class="eyebrow">Keys</div>
-    <h2>Six keys, all shown in the bar</h2>
+    <h2>Seven keys, all shown in the bar</h2>
     <p class="lede">Your own bindings win: a key that is already taken is left alone.</p>
     <div class="tablebox">
       <table>
+        <tr><td><kbd>Alt</kbd> <kbd>a</kbd></td><td>The pane that needs you, in any session.</td></tr>
         <tr><td><kbd>Alt</kbd> <kbd>g</kbd></td><td>The pane's menu: branch, pull request, update, auto-update, memory.</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>g</kbd></td><td>The same menu, from pane mode.</td></tr>
         <tr><td><kbd>Ctrl</kbd> <kbd>p</kbd> <kbd>m</kbd></td><td>The memory of the Claude session in this pane: off or on.</td></tr>
@@ -333,7 +364,7 @@ footer a{color:var(--muted)}
 <span class="p">$ </span>cd ZellijChad
 <span class="p">$ </span>./install.sh</pre>
     </div>
-    <div class="note"><b>Needs zellij 0.42</b>, Python 3, zsh and git 2.38 or newer. The GitHub CLI is used for pull requests when it is there. Tested on macOS. zellij 0.43 to 0.46 are not supported yet: that port is the next piece of work.</div>
+    <div class="note"><b>Needs zellij 0.46</b>, Python 3, zsh and git 2.38 or newer. The GitHub CLI is used for pull requests when it is there. Tested on macOS. Still on zellij 0.42? The installer gives you the bars of ZellijChad 0.3.0, without the agent states.</div>
 
     <div style="height:30px"></div>
     <details>
@@ -342,15 +373,15 @@ footer a{color:var(--muted)}
     </details>
     <details>
       <summary>Is this a fork of zellij?</summary>
-      <p>No. It is a set of plugins and one script that run on stock zellij, the way NvChad runs on stock Neovim. Two of the plugins are modified copies of zellij's own status bar and tab bar; a branch in the repository holds zellij's untouched copies so each zellij release can be merged in.</p>
+      <p>No. It is a set of plugins and two scripts that run on stock zellij, the way NvChad runs on stock Neovim. The bars started as copies of zellij's own and still read the keymap with zellij's code; a branch in the repository holds zellij's untouched bars, one commit per release, and a weekly check opens an issue when a new one comes out.</p>
     </details>
     <details>
       <summary>Which themes does it work with?</summary>
-      <p>Yours. The colours are read from the zellij theme, so the bars follow catppuccin, tokyo-night, gruvbox and the rest. Nerd Font icons are used when the terminal has them, plain Unicode otherwise.</p>
+      <p>Yours. The colours are read from the zellij theme, so the bars follow catppuccin, tokyo-night, gruvbox and the rest. GitHub's Octicons are used when the terminal has a Nerd Font, plain Unicode otherwise. The edges are flat; rounded, slanted or arrow ones are a setting.</p>
     </details>
     <details>
       <summary>Does it work with tmux?</summary>
-      <p>No. It is built on zellij's session files and plugin system.</p>
+      <p>No. It is built on zellij's session files, plugin system and attention tracking.</p>
     </details>
   </div>
 </section>
@@ -359,7 +390,7 @@ footer a{color:var(--muted)}
 
 <footer>
   <div class="wrap">
-    <span>ZellijChad is MIT licensed. Built on <a href="https://zellij.dev">zellij</a>; the look and the name tip their hat to <a href="https://nvchad.com">NvChad</a>. Not affiliated with either project.</span>
+    <span>ZellijChad is MIT licensed. Built on <a href="https://zellij.dev">zellij</a>; the look and the name tip their hat to <a href="https://nvchad.com">NvChad</a>, the agent states to <a href="https://github.com/ogulcancelik/herdr">herdr</a>. Not affiliated with any of them.</span>
     <span><a href="https://github.com/Eric-Jalal/ZellijChad">GitHub</a> · <a href="https://github.com/Eric-Jalal/ZellijChad#readme">README</a> · <a href="https://github.com/Eric-Jalal/ZellijChad/issues">Issues</a></span>
   </div>
 </footer>
@@ -376,6 +407,8 @@ footer a{color:var(--muted)}
     check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',
     term: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8.5 12H13"/></svg>',
     lock: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7zm1.5 0h3V5a1.5 1.5 0 0 0-3 0z"/></svg>',
+    spark: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z"/></svg>',
+    done: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm3.1 4.6-3.8 4.6L5 8.6l1-1 1.2 1.1 2.9-3.5z"/></svg>',
     layers: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 14.5 5 8 8.5 1.5 5zM3 8l5 2.7L13 8l1.5.8L8 12.3 1.5 8.8z"/></svg>'
   };
   function s(text, cls, icon) { return '<span class="s ' + (cls || '') + '">' + (icon ? I[icon] : '') + text + '</span>'; }
@@ -425,12 +458,12 @@ footer a{color:var(--muted)}
       cap: 'Bringing main in would conflict. Nothing was touched: the answer comes from a merge done in memory. The tab keeps its red mark in every session until it is fixed.'
     },
     claude: {
-      mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {1: ['dot', 'c-green'], 2: ['bell', 'c-yellow']},
-      left: s('feat/refunds', 'c-blue strong', 'branch') + s('#128', 'c-green', 'pr') + s('', 'c-green', 'check'),
-      right: keys + mem,
+      mode: 'normal', label: 'NORMAL', folder: 'api', tab: 0, marks: {0: ['spark', 'c-sky'], 1: ['done', 'c-green'], 2: ['bell', 'c-peach']},
+      left: s('working', 'c-sky', 'spark') + s('feat/refunds', 'c-blue strong', 'branch') + s('#128', 'c-green mid', 'pr'),
+      right: keys + hint('a', 'next', 'mid') + s('', 'c-peach strong', 'bell') + s('', 'c-green', 'done') + mem,
       p1: claudePane.concat(['<p class="wrapok"><span class="c-green">●</span> Running the tests again…</p>']),
       p2: [prompt, '<p><span class="c-green">❯</span></p>'],
-      cap: 'Three Claude Code sessions, three tabs. The one in docs asks for an answer (the bell), the one in web finished since you last looked (the dot).'
+      cap: 'Three Claude Code sessions, three tabs. This one is working. The one in docs waits for your approval (the bell), the one in web finished while you were away (the check). Alt a goes to the one that needs you, in any session.'
     },
     pane: {
       mode: 'pane', label: 'PANE', folder: 'api', tab: 0, marks: {},
