@@ -101,90 +101,135 @@ impl Theme {
 
 // ------------------------------------------------------------------ glyphs
 
+/// Which icons the bars draw.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub enum Icons {
-    /// Nerd Font glyphs (Ghostty, kitty and WezTerm carry them built in)
+pub enum Set {
+    /// GitHub's Octicons from a Nerd Font (Ghostty, kitty and WezTerm carry them built in)
     #[default]
     Nerd,
     /// plain Unicode, any font
     Plain,
 }
 
+/// How a coloured block ends.
+///
+/// `Flat` needs no special glyph: a block ends where its cells end, so it looks the same in every
+/// terminal. The others take a Powerline glyph, which a terminal has to draw exactly as tall as
+/// the cell; some (Ghostty 1.1, for one) leave a pixel row uncovered, and the edge shows a notch.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Edges {
+    #[default]
+    Flat,
+    Round,
+    Slant,
+    Arrow,
+}
+
+impl Edges {
+    fn parse(s: &str) -> Option<Edges> {
+        match s {
+            "flat" | "none" => Some(Edges::Flat),
+            "round" | "rounded" => Some(Edges::Round),
+            "slant" | "slanted" => Some(Edges::Slant),
+            "arrow" | "powerline" => Some(Edges::Arrow),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Icons {
+    pub set: Set,
+    pub edges: Edges,
+}
+
 impl Icons {
+    pub const PLAIN: Icons = Icons {
+        set: Set::Plain,
+        edges: Edges::Flat,
+    };
+
+    fn new(set: Set, edges: Edges) -> Icons {
+        // the edge glyphs come from the same fonts as the icons
+        let edges = if set == Set::Plain { Edges::Flat } else { edges };
+        Icons { set, edges }
+    }
+
     pub fn from_config(configuration: &BTreeMap<String, String>) -> Icons {
-        match configuration.get("icons").map(|s| s.as_str()) {
-            Some("plain") | Some("none") | Some("ascii") => Icons::Plain,
-            _ => Icons::Nerd,
+        let set = match configuration.get("icons").map(|s| s.as_str()) {
+            Some("plain") | Some("none") | Some("ascii") => Set::Plain,
+            _ => Set::Nerd,
+        };
+        let edges = configuration
+            .get("edges")
+            .and_then(|e| Edges::parse(e))
+            .unwrap_or_default();
+        Icons::new(set, edges)
+    }
+
+    fn nerd(&self, glyph: &'static str, plain: &'static str) -> &'static str {
+        match self.set {
+            Set::Nerd => glyph,
+            Set::Plain => plain,
         }
     }
 
     /// Ends a block that sits on the left: painted in the block's colour on what follows.
     pub fn close(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{e0bc}",
-            Icons::Plain => "",
+        match self.edges {
+            Edges::Flat => "",
+            Edges::Round => "\u{e0b4}",
+            Edges::Slant => "\u{e0bc}",
+            Edges::Arrow => "\u{e0b0}",
         }
     }
 
     /// Starts a block that sits on the right: painted in the block's colour on what precedes.
     pub fn open(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{e0ba}",
-            Icons::Plain => "",
+        match self.edges {
+            Edges::Flat => "",
+            Edges::Round => "\u{e0b6}",
+            Edges::Slant => "\u{e0ba}",
+            Edges::Arrow => "\u{e0b2}",
         }
     }
 
     pub fn mode(&self, mode: InputMode) -> &'static str {
-        if *self == Icons::Plain {
+        if self.set == Set::Plain {
             return "";
         }
         match mode {
-            InputMode::Normal => "\u{f120}",                      // terminal
-            InputMode::Locked => "\u{f023}",                      // lock
-            InputMode::Pane | InputMode::Tmux => "\u{f0db}",      // columns
-            InputMode::Tab => "\u{f24d}",                         // clone
-            InputMode::Resize => "\u{f0b2}",                      // arrows-alt
-            InputMode::Move => "\u{f047}",                        // arrows
-            InputMode::Scroll | InputMode::Search | InputMode::EnterSearch => "\u{f002}", // search
-            InputMode::Session => "\u{f1b3}",                     // cubes
-            InputMode::RenameTab | InputMode::RenamePane => "\u{f040}", // pencil
-            InputMode::Prompt => "\u{f128}",                      // question
+            InputMode::Normal | InputMode::Tmux => "\u{f489}",           // terminal
+            InputMode::Locked => "\u{f456}",                             // lock
+            InputMode::Pane => "\u{f4b4}",                               // columns
+            InputMode::Tab => "\u{f523}",                                // tab
+            InputMode::Resize => "\u{f50c}",                             // screen-full
+            InputMode::Move => "\u{f443}",                               // arrow-switch
+            InputMode::Scroll | InputMode::Search | InputMode::EnterSearch => "\u{f422}", // search
+            InputMode::Session => "\u{f51e}",                            // stack
+            InputMode::RenameTab | InputMode::RenamePane => "\u{f448}", // pencil
+            InputMode::Prompt => "\u{f420}",                             // question
         }
     }
 
     pub fn session(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{f1b3}",
-            Icons::Plain => "",
-        }
+        self.nerd("\u{f51e}", "") // stack
     }
 
     pub fn folder(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{f07b}",
-            Icons::Plain => "",
-        }
+        self.nerd("\u{f4d3}", "") // file-directory-fill
     }
 
     pub fn fullscreen(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{f065}",
-            Icons::Plain => "[F]",
-        }
+        self.nerd("\u{f50c}", "[F]") // screen-full
     }
 
     pub fn sync(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{f021}",
-            Icons::Plain => "[S]",
-        }
+        self.nerd("\u{f46a}", "[S]") // sync
     }
 
     pub fn layout(&self) -> &'static str {
-        match self {
-            Icons::Nerd => "\u{f009}",
-            Icons::Plain => "",
-        }
+        self.nerd("\u{f40e}", "") // apps
     }
 }
 
@@ -309,6 +354,9 @@ pub struct UiState {
     /// configuration, so one setting covers both bars in every session
     #[serde(default)]
     pub icons: String,
+    /// "flat", "round", "slant" or "arrow" ([ui] edges in config.ini), the same way
+    #[serde(default)]
+    pub edges: String,
     /// by terminal pane id
     #[serde(default)]
     pub panes: BTreeMap<String, PaneUi>,
@@ -326,11 +374,13 @@ impl UiState {
     }
 
     pub fn icons(&self, configured: Icons) -> Icons {
-        match self.icons.as_str() {
-            "nerd" => Icons::Nerd,
-            "plain" => Icons::Plain,
-            _ => configured,
-        }
+        let set = match self.icons.as_str() {
+            "nerd" => Set::Nerd,
+            "plain" => Set::Plain,
+            _ => configured.set,
+        };
+        let edges = Edges::parse(&self.edges).unwrap_or(configured.edges);
+        Icons::new(set, edges)
     }
 }
 
@@ -371,6 +421,7 @@ impl Feed {
         if now > 0.0 && ui.at > 0.0 && now - ui.at > 90.0 {
             ui = UiState {
                 icons: ui.icons,
+                edges: ui.edges,
                 ..Default::default()
             };
         }

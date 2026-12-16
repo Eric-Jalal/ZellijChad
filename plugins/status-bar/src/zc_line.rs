@@ -336,7 +336,10 @@ fn module_line(icon: &str, text: &str, colour: Color, v: &View, theme: &Theme) -
         line.push(&format!(" {} ", text), colour, theme.raised, false);
         return line;
     }
-    line.push(v.icons.open(), colour, theme.bar, false);
+    match v.icons.open() {
+        "" => line.push(" ", theme.bar, theme.bar, false),
+        open => line.push(open, colour, theme.bar, false),
+    };
     line.push(&format!(" {} ", icon), theme.bar, colour, false);
     line.push(&format!(" {} ", text), theme.fg, theme.raised, false);
     line
