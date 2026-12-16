@@ -1,0 +1,40 @@
+#!/bin/sh
+# zchad-state STATE [KIND]
+#
+# Tells zellij (0.46 and later) what the Claude Code session in this pane is doing, with the
+# program status sequence zellij reads from a pane's output (OSC 7501). STATE is idle, working,
+# blocked (KIND: permission, question or auth), done, error or clear. zellij then marks the pane,
+# rolls the mark up to its tab and session, notifies, keeps it in its inbox, and its "next
+# attention" key (Alt a with ZellijChad) jumps to the pane that needs you.
+#
+# Claude Code runs it from its hooks (install.sh adds them): it has to be quick, so it is plain
+# sh. A hook has no terminal of its own; the sequence goes to the terminal of the Claude process
+# the hook belongs to, the first one up the process tree that has one. Outside zellij it does
+# nothing, and nothing either while the zellij in use does not read the sequence: zchad keeps a
+# marker file in its state directory while it does.
+[ -n "${ZELLIJ:-}" ] || exit 0
+[ -e "${ZELLIJ_CLAUDE_STATE:-$HOME/.local/state/zellij-claude}/osc7501" ] || exit 0
+
+case ${1:-} in
+    idle|working|done|error|clear) body="state=$1" ;;
+    blocked)
+        body="state=blocked"
+        case ${2:-} in permission|question|auth) body="$body:kind=$2" ;; esac
+        ;;
+    *) exit 0 ;;
+esac
+
+pid=$PPID
+for _ in 1 2 3 4; do
+    # shellcheck disable=SC2046 # two words wanted: the terminal and the parent
+    set -- $(ps -o tty= -o ppid= -p "$pid" 2>/dev/null)
+    [ $# -eq 2 ] || exit 0
+    case $1 in
+        tty*|pts/*)
+            [ -w "/dev/$1" ] && printf '\033]7501;%s:app=claude\007' "$body" > "/dev/$1"
+            exit 0
+            ;;
+    esac
+    pid=$2
+done
+exit 0
