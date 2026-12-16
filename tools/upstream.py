@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Keep the two bar plugins in step with zellij's own.
+"""Keep the bar plugins in step with zellij.
 
-plugins/status-bar and plugins/tab-bar started as copies of zellij's default plugins. The branch
-`vendor/zellij` holds zellij's untouched copies, one commit per zellij release, under the same
-paths as ours. Merging that branch into main is how a new zellij release comes in: git sees what
-zellij changed, what we changed, and asks only where both touched the same lines.
+ZellijChad's bars run on zellij's plugin API and borrow one piece of zellij's own status bar: the
+code that reads the keymap (plugins/status-bar/src/keys.rs). Up to zellij 0.45 the bars were
+copies of zellij's status-bar and tab-bar; 0.46 merged those into one shared plugin, `bars`, and
+ZellijChad kept only what it needs. The branch `vendor/zellij` holds zellij's untouched bar
+plugins, one commit per release, and plugins/UPSTREAM names the release ours follow.
 
-    tools/upstream.py              where we stand: the release ours are based on, zellij's latest
-    tools/upstream.py check        the same for scripts: exit 1 when zellij has a newer release
-    tools/upstream.py diff [TAG]   what zellij changed in its bar plugins since our base
-    tools/upstream.py pull [TAG]   put TAG's plugins on vendor/zellij and merge that into this branch
+    tools/upstream.py               where we stand: the release ours follow, zellij's latest
+    tools/upstream.py check         the same for scripts: exit 1 when zellij has a newer release
+    tools/upstream.py diff [TAG]    what zellij changed in its bars since ours, with the full diff
+                                    of the files keys.rs comes from
+    tools/upstream.py record [TAG]  put TAG's bar plugins on vendor/zellij and note TAG in
+                                    plugins/UPSTREAM, once the bars are ported to it
 
-TAG defaults to zellij's latest release. `pull` leaves the merge uncommitted: resolve what
-conflicts, set the zellij-tile version in the plugins' Cargo.toml, build, run the tests against
-that zellij, then commit.
+TAG defaults to zellij's latest release. A port: read `diff`, carry what matters into keys.rs,
+set zellij-tile to the new version in the plugins' Cargo.toml and TESTED in install.sh, build,
+run tests/ against that zellij, then `record` and commit.
 
 Needs git and network access to github.com; nothing else.
 """
@@ -30,6 +33,9 @@ BRANCH = "vendor/zellij"
 # plugins; 0.46 merged them (and compact-bar) into one, `bars`. Whichever exist in a release are
 # mirrored to plugins/<name>.
 DIRS = ["status-bar", "tab-bar", "bars"]
+# where keys.rs comes from, under default-plugins/
+BORROWED = ["bars/src/status_bar/first_line.rs", "bars/src/status_bar/one_line_ui.rs",
+            "bars/src/status_bar/mod.rs"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -134,15 +140,22 @@ def diff(tag):
                            cwd=tmp, capture_output=True, text=True)
         print(r.stdout.replace(ours + "/plugins/", "").replace(tag + "/plugins/", "").rstrip()
               or "no change in the bar plugins")
+        for path in BORROWED:
+            old, new = os.path.join(ours, "plugins", path), os.path.join(tag, "plugins", path)
+            if not (os.path.exists(old) and os.path.exists(new)):
+                continue
+            r = subprocess.run(["git", "diff", "--no-index", "--no-color", old, new], cwd=tmp,
+                               capture_output=True, text=True)
+            if r.stdout:
+                print("\n--- %s (keys.rs comes from here)\n" % path)
+                print(r.stdout.replace(ours + "/plugins/", "").replace(tag + "/plugins/", "").rstrip())
     return 0
 
 
-def pull(tag):
-    ours = base()
+def record(tag):
+    """TAG's bar plugins on vendor/zellij, and TAG in plugins/UPSTREAM (left uncommitted)."""
     if version(tag) is None:
         sys.exit("not a release tag: " + tag)
-    if run("git", "status", "--porcelain", cwd=ROOT).strip():
-        sys.exit("the work tree has uncommitted changes; commit or stash them first")
     if not ok("git", "rev-parse", "--verify", "--quiet", BRANCH, cwd=ROOT):
         if not ok("git", "rev-parse", "--verify", "--quiet", "origin/" + BRANCH, cwd=ROOT):
             sys.exit("no %s branch here or on origin (git fetch origin %s)" % (BRANCH, BRANCH))
@@ -165,22 +178,12 @@ def pull(tag):
         finally:
             run("git", "worktree", "remove", "--force", tree, cwd=ROOT, check=False)
             shutil.rmtree(tree, ignore_errors=True)
-    r = subprocess.run(["git", "merge", "--no-ff", "--no-commit", BRANCH], cwd=ROOT,
-                       capture_output=True, text=True)
+    else:
+        print("%s: zellij %s is there already" % (BRANCH, tag))
     with open(BASE_FILE, "w") as f:
         f.write(tag + "\n")
-    run("git", "add", BASE_FILE, cwd=ROOT)
-    unmerged = sorted(set(l.split("\t", 1)[1] for l in
-                          run("git", "ls-files", "-u", cwd=ROOT).splitlines()))
-    staged = run("git", "diff", "--cached", "--name-only", cwd=ROOT).split()
-    print("merged zellij %s -> %s into this branch (not committed)" % (ours, tag))
-    print("  %d file(s) changed, %d with conflicts" % (len(staged) + len(unmerged), len(unmerged)))
-    for path in unmerged:
-        print("    conflict: " + path)
-    print("\nnext: resolve the conflicts, set zellij-tile to %s in plugins/*/Cargo.toml and TESTED\n"
-          "in install.sh, build, run tests/ against zellij %s, then commit. `git merge --abort`\n"
-          "takes the merge back." % (tag[1:], tag[1:]))
-    return 0 if r.returncode == 0 else 3
+    print("plugins/UPSTREAM: %s (commit it with the port; push %s too)" % (tag, BRANCH))
+    return 0
 
 
 def main(argv):
@@ -191,8 +194,11 @@ def main(argv):
         return stand(as_check=True)
     if cmd == "diff":
         return diff(argv[1] if len(argv) > 1 else latest())
+    if cmd == "record":
+        return record(argv[1] if len(argv) > 1 else latest())
     if cmd == "pull":
-        return pull(argv[1] if len(argv) > 1 else latest())
+        sys.exit("`pull` merged zellij's bars into ours; since zellij 0.46 the bars borrow only the "
+                 "keymap code: `diff`, port by hand, then `record`")
     print(__doc__.strip())
     return 0 if cmd in ("-h", "--help", "help") else 2
 

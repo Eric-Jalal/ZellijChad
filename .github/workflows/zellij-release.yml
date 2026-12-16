@@ -1,6 +1,6 @@
 # Once a week: has zellij published a release newer than the one the bar plugins are based on
-# (plugins/UPSTREAM)? If so, open an issue, once per release. The port itself is done by hand
-# with tools/upstream.py; see "Keeping up with zellij" in the README.
+# (plugins/UPSTREAM)? If so, open an issue, once per release. The port itself is done by hand,
+# guided by tools/upstream.py; see "Keeping up with zellij" in the README.
 name: zellij release check
 
 on:
@@ -36,6 +36,6 @@ jobs:
           fi
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "The bar plugins are based on zellij $BASE.
 
-          \`tools/upstream.py diff $LATEST\` shows what zellij changed in its bars since then, \`tools/upstream.py pull $LATEST\` merges it in. After that: set zellij-tile to ${LATEST#v} in the plugins' Cargo.toml, build, and run the tests against that zellij.
+          \`tools/upstream.py diff $LATEST\` shows what zellij changed in its bars since then, with the full diff of the files plugins/status-bar/src/keys.rs comes from. The port: carry what matters into keys.rs, set zellij-tile to ${LATEST#v} in the plugins' Cargo.toml and TESTED in install.sh, build, run the tests against that zellij, then \`tools/upstream.py record $LATEST\`.
 
           https://github.com/zellij-org/zellij/releases/tag/$LATEST"
