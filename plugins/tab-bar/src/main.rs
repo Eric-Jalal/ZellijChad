@@ -1,8 +1,9 @@
-//! The zellij tab bar in the zellij-claude look, after NvChad's tabufline: the session in a
-//! block of the mode's colour, flat numbered tabs, the active one raised, and behind a tab's
-//! name the marks `zellij-claude watch` sends for it (a conflict, a Claude that is done ...).
+//! The ZellijChad tab bar, after NvChad's tabufline: the session in a block of the mode's colour,
+//! numbered tabs, the active one raised, and behind a tab's name what needs attention there:
+//! zellij's own roll-up of its panes (an agent that needs you, is done, failed, works) and the
+//! marks `zchad watch` adds (a conflict with the default branch ...).
 //!
-//! A fork of zellij 0.42.2's default-plugins/tab-bar (MIT, see LICENSE-zellij.md): the events,
+//! Started as a fork of zellij 0.42.2's default-plugins/tab-bar (MIT, see LICENSE-zellij.md):
 //! the mouse handling and the way tabs collapse around the active one are upstream's.
 use std::cmp::{max, min};
 use std::collections::BTreeMap;
@@ -263,6 +264,13 @@ impl State {
         for mark in self.ui.tabs.get(&tab.position.to_string()).into_iter().flatten() {
             line.push(" ", bg, bg, false);
             line.push(&mark.t, theme.role(&mark.c), bg, mark.b);
+        }
+        // what zellij (0.46+) knows about the tab's panes: an agent that needs you, one that is
+        // done, failed or still working
+        for (status, count) in zc_ui::tab_marks(tab) {
+            line.push(" ", bg, bg, false);
+            line.push(&zc_ui::mark_text(status, count, self.icons), theme.status(status), bg,
+                      status == AttentionStatus::NeedsYou);
         }
         // one coloured cell for every other client looking at this tab
         for client in &tab.other_focused_clients {

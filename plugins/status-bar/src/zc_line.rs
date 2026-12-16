@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use zellij_tile::prelude::actions::Action;
 use zellij_tile::prelude::*;
 
-use zc_ui::{clip, Agent, Color, Icons, Line, PaneUi, Span, Theme};
+use zc_ui::{clip, mark_text, Agent, Color, Elsewhere, Icons, Line, PaneUi, Span, Theme};
 
 use crate::keys::{
     action_key, base_mode_locked_mode_indicators, base_mode_normal_mode_indicators,
@@ -26,6 +26,8 @@ pub struct View<'a> {
     pub pane: Option<&'a PaneUi>,
     /// what the agent in the focused pane is doing, when it tells (zellij 0.46+)
     pub agent: Option<Agent>,
+    /// what needs the user in other panes and sessions
+    pub elsewhere: Elsewhere,
     pub alerts: &'a [Span],
     pub icons: Icons,
     pub cols: usize,
@@ -206,6 +208,14 @@ fn quick_group(v: &View, with_focus: bool) -> Group {
         BareKey::Char('f'),
     ) {
         found.push((vec![key], "floating", "float"));
+    }
+    // zellij 0.46: the pane that needs you, in any session (ZellijChad binds Alt a); shown
+    // while something does
+    let waiting = !v.elsewhere.marks().is_empty();
+    if let Some(key) = prefer(action_key(&binds, &[Action::GoToNextAttention]), BareKey::Char('a'))
+        .filter(|_| waiting)
+    {
+        found.push((vec![key], "needs you", "next"));
     }
     for (letter, long) in [('u', "reopen"), ('g', "git")] {
         let keys = pipe_direct_key(&binds, letter);
@@ -418,6 +428,20 @@ fn pieces(v: &View, theme: &Theme) -> Vec<Piece> {
             });
         }
     }
+    let marks = v.elsewhere.marks();
+    if !marks.is_empty() {
+        let mut line = Line::new();
+        for (status, count) in marks {
+            line.push(" ", theme.bar, theme.bar, false);
+            line.push(&mark_text(status, count, v.icons), theme.status(status), theme.bar,
+                      status == AttentionStatus::NeedsYou);
+        }
+        out.push(Piece {
+            line,
+            priority: 1,
+            kind: Kind::Right,
+        });
+    }
     for span in v.alerts {
         out.push(Piece {
             line: span_line(span, theme),
@@ -499,9 +523,10 @@ fn base_line(v: &View, theme: &Theme) -> Line {
     ];
     let all = pieces(v, theme);
     // What gives way first when the line is too narrow: (keep pieces up to this priority, hints).
-    // The pane's fine detail goes before the direct keys, those before the pull request.
-    let plan: [(u8, usize); 16] = [
-        (9, 0), (9, 1), (4, 0), (4, 1), (3, 1), (2, 1), (9, 2), (3, 2),
+    // The pane's fine detail goes first, then the direct keys, before anything that tells how the
+    // pane stands (its pull request's checks, Claude's memory).
+    let plan: [(u8, usize); 17] = [
+        (9, 0), (9, 1), (4, 0), (4, 1), (3, 1), (9, 2), (4, 2), (3, 2), (2, 1),
         (2, 2), (9, 3), (3, 3), (2, 3), (1, 1), (1, 2), (1, 3), (1, 4),
     ];
     for (threshold, variant) in plan {

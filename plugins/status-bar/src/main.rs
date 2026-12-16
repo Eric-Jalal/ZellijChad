@@ -22,6 +22,8 @@ struct State {
     feed: zc_ui::Feed,
     plugin_id: u32,
     timer_set: bool,
+    /// what needs the user in every session (zellij 0.46+)
+    global: GlobalAttention,
 }
 
 register_plugin!(State);
@@ -48,6 +50,7 @@ impl ZellijPlugin for State {
             EventType::CopyToClipboard,
             EventType::InputReceived,
             EventType::SystemClipboardFailure,
+            EventType::GlobalAttentionUpdate,
         ]);
     }
 
@@ -86,10 +89,19 @@ impl ZellijPlugin for State {
                 }
             },
             Event::PaneUpdate(panes) => {
-                // the focused pane and what zellij knows about it (its agent's state) matter here
-                let before = zc_ui::focused_pane_info(&self.tabs, &self.panes).cloned();
+                // only which pane has the focus and what its agent does matter here: a pane
+                // update comes with every cursor move, and the line stays as it is for those
+                let before = self.focus();
                 self.panes = panes;
-                if before.as_ref() != zc_ui::focused_pane_info(&self.tabs, &self.panes) {
+                if before != self.focus() {
+                    should_render = true;
+                }
+            },
+            Event::GlobalAttentionUpdate(global) => {
+                let focused = zc_ui::focused_terminal(&self.tabs, &self.panes);
+                let before = zc_ui::Elsewhere::of(&self.global, focused);
+                self.global = global;
+                if before != zc_ui::Elsewhere::of(&self.global, focused) {
                     should_render = true;
                 }
             },
@@ -154,6 +166,7 @@ impl ZellijPlugin for State {
             tab: self.tabs.iter().find(|t| t.active),
             pane: focused.and_then(|p| self.ui.panes.get(&p.id.to_string())),
             agent: focused.and_then(zc_ui::Agent::of),
+            elsewhere: zc_ui::Elsewhere::of(&self.global, focused.map(|p| p.id)),
             alerts: &self.ui.alerts,
             icons: self.icons,
             cols,
@@ -165,6 +178,11 @@ impl ZellijPlugin for State {
 }
 
 impl State {
+    fn focus(&self) -> (Option<u32>, Option<zc_ui::Agent>) {
+        let pane = zc_ui::focused_pane_info(&self.tabs, &self.panes);
+        (pane.map(|p| p.id), pane.and_then(zc_ui::Agent::of))
+    }
+
     /// Takes the session's data when the watcher wrote something new; true when it did.
     fn take_feed(&mut self) -> bool {
         match self.feed.poll() {

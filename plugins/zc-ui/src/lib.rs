@@ -287,6 +287,74 @@ impl Agent {
     }
 }
 
+/// What needs the user outside the pane they are in, over every session (zellij 0.46+): agents
+/// waiting for an answer, finished ones not looked at yet, failed ones. herdr's "never hunt for
+/// the stuck one", from zellij's own attention tracking.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Elsewhere {
+    pub needs_you: usize,
+    pub done: usize,
+    pub failed: usize,
+}
+
+impl Elsewhere {
+    pub fn of(global: &GlobalAttention, focused: Option<u32>) -> Elsewhere {
+        let mut e = Elsewhere::default();
+        for item in global.items.iter().filter(|i| i.is_counted()) {
+            if item.is_current && focused.map(PaneId::Terminal) == Some(item.item.pane_id) {
+                continue;
+            }
+            match item.item.attention.status {
+                AttentionStatus::NeedsYou => e.needs_you += 1,
+                AttentionStatus::Done if !item.item.attention.seen => e.done += 1,
+                AttentionStatus::Failed => e.failed += 1,
+                _ => {},
+            }
+        }
+        e
+    }
+
+    /// (status, count) for each kind there is, most urgent first.
+    pub fn marks(&self) -> Vec<(AttentionStatus, usize)> {
+        [
+            (AttentionStatus::NeedsYou, self.needs_you),
+            (AttentionStatus::Failed, self.failed),
+            (AttentionStatus::Done, self.done),
+        ]
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .collect()
+    }
+}
+
+/// A tab's marks from zellij's roll-up of its panes: the same kinds, plus agents still working.
+pub fn tab_marks(tab: &TabInfo) -> Vec<(AttentionStatus, usize)> {
+    let a = &tab.attention;
+    if a.muted {
+        return vec![];
+    }
+    let c = &a.counts;
+    [
+        (AttentionStatus::NeedsYou, c.needs_you),
+        (AttentionStatus::Failed, c.failed),
+        (AttentionStatus::Done, c.done),
+        (AttentionStatus::Working, c.working),
+    ]
+    .into_iter()
+    .filter(|(_, n)| *n > 0)
+    .collect()
+}
+
+/// `🔔2`: the glyph, and the count when there is more than one.
+pub fn mark_text(status: AttentionStatus, count: usize, icons: Icons) -> String {
+    let glyph = status_glyph(status, icons);
+    if count > 1 {
+        format!("{}{}", glyph, count)
+    } else {
+        glyph.to_string()
+    }
+}
+
 /// The mark for an attention state, the same on both bars.
 pub fn status_glyph(status: AttentionStatus, icons: Icons) -> &'static str {
     match (status, icons.set) {
