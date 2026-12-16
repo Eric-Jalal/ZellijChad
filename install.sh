@@ -22,8 +22,8 @@ CONFIG=${ZELLIJ_CONFIG_FILE:-$ZDIR/config.kdl}
 OWN_CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/zellij-claude/config.ini
 STATE=$HOME/.local/state/zellij-claude
 RELEASE=https://github.com/Eric-Jalal/ZellijChad/releases/latest/download
-# the last release whose bars were made for zellij 0.42
-RELEASE_042=https://github.com/Eric-Jalal/ZellijChad/releases/download/v0.3.0
+# the bars made for zellij 0.42 (the release-0.42 branch)
+RELEASE_042=https://github.com/Eric-Jalal/ZellijChad/releases/download/v0.3.1
 TESTED=0.46.1
 WASM="status-bar tab-bar zc-helper"
 
@@ -174,10 +174,10 @@ case $ZV in
         BARS=current
         warn "zellij $ZV: ZellijChad is tested with $TESTED; if the bars do not show, tell us" ;;
     0.42.*)
-        BARS=v0.3.0
-        warn "zellij $ZV: installing the bars of ZellijChad 0.3.0, the last made for 0.42."
-        warn "the new bars (agent states, Octicons, flat edges) need zellij 0.46" ;;
-    *) echo "zellij $ZV is not supported: ZellijChad needs zellij 0.46 (or 0.42, with the bars of ZellijChad 0.3.0)" >&2
+        BARS=v0.3.1
+        warn "zellij $ZV: installing the bars made for 0.42 (ZellijChad 0.3.1)."
+        warn "what each Claude Code session is doing shows in the bars with zellij 0.46" ;;
+    *) echo "zellij $ZV is not supported: ZellijChad needs zellij 0.46 (or 0.42, with the bars of ZellijChad 0.3.1)" >&2
        exit 1 ;;
 esac
 case "$ICONS" in
@@ -230,8 +230,8 @@ fetch_plugins() {  # release URL
 }
 
 mkdir -p "$PLUGINS"
-if [ "$BARS" = v0.3.0 ]; then
-    say "downloading the 0.42 plugins of ZellijChad 0.3.0"
+if [ "$BARS" = v0.3.1 ]; then
+    say "downloading the 0.42 plugins of ZellijChad 0.3.1"
     fetch_plugins "$RELEASE_042"
 elif command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | grep -q wasm32-wasip1; then
     say "building the plugins (cargo, wasm32-wasip1)"

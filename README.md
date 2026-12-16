@@ -47,7 +47,7 @@ Then open a new terminal. Sessions that are already running pick the new bars up
 
 **Needs:** zellij 0.46, Python 3, zsh, git 2.38 or newer for the conflict forecast. The [GitHub CLI](https://cli.github.com) is used for pull requests when it is there. Rust with `rustup target add wasm32-wasip1` builds the three plugins locally; without it the installer downloads them from the [latest release](https://github.com/Eric-Jalal/ZellijChad/releases/latest) and checks them against its `SHA256SUMS`.
 
-**Still on zellij 0.42?** The installer gives you the bars of [ZellijChad 0.3.0](https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.0), the last made for 0.42, with everything else of this version. The agent states need zellij 0.46. zellij 0.43 to 0.45 are not supported.
+**Still on zellij 0.42?** The installer gives you the bars made for 0.42 ([ZellijChad 0.3.1](https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.1): the same look, flat edges and Octicons included) with everything else of this version. The agent states in the bars need zellij 0.46. zellij 0.43 to 0.45 are not supported.
 
 **Icons:** GitHub's [Octicons](https://primer.style/octicons/), from a Nerd Font, when the terminal has them (Ghostty, kitty and WezTerm do, without a patched font), plain Unicode otherwise. `./install.sh --icons plain` or `icons = plain` in the settings decides.
 
@@ -369,7 +369,7 @@ No, it is built on zellij's session files, plugin system and attention tracking.
 
 ## Compatibility
 
-- **zellij 0.46.** Tested with 0.46.1; a newer zellij gets a warning from the installer. **zellij 0.42** runs this version of `zchad` with the bars of ZellijChad 0.3.0 (no agent states). zellij 0.43 to 0.45 are not supported.
+- **zellij 0.46.** Tested with 0.46.1; a newer zellij gets a warning from the installer. **zellij 0.42** runs this version of `zchad` with the bars made for 0.42 (ZellijChad 0.3.1, from the `release-0.42` branch), without the agent states. zellij 0.43 to 0.45 are not supported.
 - **macOS:** tested end to end (`tests/`), on zellij 0.46.1 and 0.42.2. **Linux:** the paths follow zellij's (`$XDG_RUNTIME_DIR`, `~/.cache/zellij`, `/proc`), not tested yet; reports welcome.
 - **zsh** for the wrapper (named sessions, file limit). Everything else does not depend on the shell.
 - **GitHub** for pull requests, through its CLI. Branch, standing and auto-update work with any remote.

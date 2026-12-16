@@ -159,7 +159,8 @@ write(layout, '''layout {
 def zellij_config():
     if not opt.dev:
         return os.path.expanduser("~/.config/zellij/config.kdl")
-    plugins = os.path.join(HERE, "..", "plugins", "target", "wasm32-wasip1", "release")
+    # ZC_TEST_PLUGINS: another build of the plugins (the 0.42 one, say)
+    plugins = os.environ.get("ZC_TEST_PLUGINS") or os.path.join(HERE, "..", "plugins", "target", "wasm32-wasip1", "release")
     cfg = os.path.join(WORK, "config.kdl")
     with open(cfg, "w") as f:
         f.write(subprocess.run(["zellij", "setup", "--dump-config"], capture_output=True, text=True).stdout)
