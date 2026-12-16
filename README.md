@@ -2,17 +2,17 @@
 
 # ZellijChad
 
-**zellij with bars that know your branch, your pull request and your Claude Code sessions. And sessions that survive anything.**
+**zellij with bars that know your branch, your pull request and what every Claude Code session is doing. And sessions that survive anything.**
 
-[Website](https://eric-jalal.github.io/ZellijChad/) · [Install](#install) · [The bars](#the-bars) · [Git](#git-branch-pull-request-staying-up-to-date) · [Claude Code](#claude-code) · [Keys](#keys)
+[Website](https://eric-jalal.github.io/ZellijChad/) · [Install](#install) · [The bars](#the-bars) · [Agents](#agents) · [Git](#git-branch-pull-request-staying-up-to-date) · [Claude Code](#claude-code) · [Keys](#keys)
 
-[![zellij 0.42](https://img.shields.io/badge/zellij-0.42-a6e3a1?style=flat-square&labelColor=1e1e2e)](https://zellij.dev)
+[![zellij 0.46](https://img.shields.io/badge/zellij-0.46-a6e3a1?style=flat-square&labelColor=1e1e2e)](https://zellij.dev)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-resumes-cba6f7?style=flat-square&labelColor=1e1e2e)](https://docs.anthropic.com/en/docs/claude-code)
 [![plugins](https://img.shields.io/badge/plugins-Rust_%E2%86%92_WASM-fab387?style=flat-square&labelColor=1e1e2e)](plugins)
 [![macOS](https://img.shields.io/badge/macOS-tested-89b4fa?style=flat-square&labelColor=1e1e2e)](#compatibility)
 [![license](https://img.shields.io/badge/license-MIT-f9e2af?style=flat-square&labelColor=1e1e2e)](LICENSE)
 
-<img src="docs/hero.png" alt="zellij with ZellijChad: a tab bar with a conflict mark on a tab, a Claude Code pane, and a status bar showing the mode, the folder, the branch, how far it is behind main, the pull request and Claude's memory" width="900">
+<img src="docs/hero.png" alt="zellij with ZellijChad: a tab bar where tab api shows a working agent, tab web a conflict and an agent that needs approval, tab docs an agent that is done; a Claude Code pane; a status bar with the mode, the folder, the agent working, the branch, how far it is behind main and the pull request" width="900">
 
 <sub>A real session, painted by <a href="tools/screenshots.py">tools/screenshots.py</a>. The colours come from your zellij theme (here catppuccin-mocha).</sub>
 
@@ -24,12 +24,13 @@
 
 | | Plain zellij | With ZellijChad |
 |---|---|---|
+| Ten Claude sessions in ten tabs | Which one is waiting for you? | **Each tab shows its agents:** working, **needs approval**, done since you looked, failed. The status bar counts what needs you in every other session, and <kbd>Alt</kbd> <kbd>a</kbd> takes you there |
+| One agent should hand work to another | Copy and paste between panes | `zchad agents` lists them all, `zchad send` types a prompt into one, `zchad wait` waits for its turn to end |
 | The machine reboots, or the zellij server crashes | Tabs come back; every command pane waits for Enter and **Claude Code starts a brand new conversation** | Every Claude pane runs `claude --resume <its id>` and carries on |
 | You close a pane or a tab by mistake | Gone | **`Ctrl p u`** / **`Ctrl t u`** / **`Alt u`** brings it back, same place, same directory |
-| The status bar | Ribbons of key hints | The mode as a block, then **the pane's folder, branch, changes and pull request**, flat key hints, Claude's memory |
+| The status bar | Key hints | The mode as a block, then **the pane's folder, its agent's state, branch, changes and pull request**, flat key hints, Claude's memory |
 | Your branch falls behind `main` | You find out at merge time | `↓3 behind main` in the bar; with auto-update on it is **rebased or merged by itself** when that is safe |
 | The branch or its pull request conflicts with `main` | You find out at merge time | A red warning in the status bar **and on the tab**, in every session |
-| Ten Claude sessions in ten tabs | Which one is waiting for you? | A mark on the tab: working, **asking**, **done since you last looked** |
 | A Claude session should not use its memory | Edit settings, restart | **`Ctrl p m`**: off for that session only |
 | You run `zellij` | A random name like `adept-salamander` | It lists your sessions and **asks for a name** |
 | A busy session on macOS | Can die with `Too many open files (os error 24)` | The server starts with a high limit |
@@ -44,21 +45,23 @@ cd ZellijChad
 
 Then open a new terminal. Sessions that are already running pick the new bars up when they restart once (`Ctrl q`, then `zellij attach <name>`: their Claude panes resume).
 
-**Needs:** zellij 0.42, Python 3, zsh, git 2.38 or newer for the conflict forecast. The [GitHub CLI](https://cli.github.com) is used for pull requests when it is there. Rust with `rustup target add wasm32-wasip1` builds the three plugins locally; without it the installer downloads them from the [latest release](https://github.com/Eric-Jalal/ZellijChad/releases/latest).
+**Needs:** zellij 0.46, Python 3, zsh, git 2.38 or newer for the conflict forecast. The [GitHub CLI](https://cli.github.com) is used for pull requests when it is there. Rust with `rustup target add wasm32-wasip1` builds the three plugins locally; without it the installer downloads them from the [latest release](https://github.com/Eric-Jalal/ZellijChad/releases/latest) and checks them against its `SHA256SUMS`.
 
-**Icons:** the bars use Nerd Font glyphs when the terminal has them (Ghostty, kitty and WezTerm do, without a patched font) and plain Unicode otherwise. `./install.sh --icons plain` or `icons = plain` in the settings decides.
+**Still on zellij 0.42?** The installer gives you the bars of [ZellijChad 0.3.0](https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.0), the last made for 0.42, with everything else of this version. The agent states need zellij 0.46. zellij 0.43 to 0.45 are not supported.
+
+**Icons:** GitHub's [Octicons](https://primer.style/octicons/), from a Nerd Font, when the terminal has them (Ghostty, kitty and WezTerm do, without a patched font), plain Unicode otherwise. `./install.sh --icons plain` or `icons = plain` in the settings decides.
 
 <details>
 <summary><b>What the installer changes</b> (all of it undone by <code>./install.sh --uninstall</code>)</summary>
 
 | Where | What |
 |---|---|
-| `~/.local/bin/` | `zchad`, `claude-resume`, and `zellij-claude`, a link to `zchad` under the name the project started with |
-| `~/.config/zellij/plugins/` | `status-bar.wasm`, `tab-bar.wasm` (zellij's own bars in the new look), `zc-helper.wasm` (runs the keys in the background) |
+| `~/.local/bin/` | `zchad`, `zchad-state`, `claude-resume`, and `zellij-claude`, a link to `zchad` under the name the project started with |
+| `~/.config/zellij/plugins/` | `status-bar.wasm`, `tab-bar.wasm` (the bars), `zc-helper.wasm` (runs the keys in the background) |
 | `~/.config/zellij/config.kdl` | the keys, the two bar aliases, the helper, `serialization_interval 1`, `on_force_close "detach"`. Every change sits between `// >>> zellij-claude` and `// <<< zellij-claude`; a line it replaces is kept and restored on uninstall. Your own bindings win: a key that is taken is left alone. A backup is saved as `config.kdl.bak-zellij-claude` |
 | `~/.config/zellij-claude/config.ini` | the settings, written once from [config.example.ini](config.example.ini) and never overwritten |
 | zellij's `permissions.kdl` | grants the plugins their permissions up front, so no question appears in a one-line bar |
-| `~/.claude/settings.json` | hooks (`SessionStart`, `Stop`, `SessionEnd`, `UserPromptSubmit`, `Notification`, and a `PreToolUse` guard that is a shell test unless some session's memory is switched off), and a status line if you have none (skip all with `--no-claude`) |
+| `~/.claude/settings.json` | hooks: `zchad hook` on `SessionStart`, `Stop`, `SessionEnd`, `UserPromptSubmit` and `Notification`, a `PreToolUse` guard that is a shell test unless some session's memory is switched off, and `zchad-state` on the events that change what a session is doing. A status line if you have none. Skip all with `--no-claude` |
 | `~/.zshrc` | one `source` line for the `zellij` wrapper |
 
 Options: `--link` symlinks the scripts (for hacking on them), `--icons nerd|plain`, `--no-claude`, `--uninstall`. Paths follow `ZELLIJ_CLAUDE_PREFIX` and `ZELLIJ_CONFIG_DIR`.
@@ -68,39 +71,71 @@ Options: `--link` symlinks the scripts (for hacking on them), `--icons nerd|plai
 
 The status bar, left half and right half of a wide terminal:
 
-<img src="docs/status-left.png" alt="status bar, left: NORMAL, the folder api, branch feat/refunds, 3 behind main, 1 to push, 1 changed, 1 untracked, pull request 128 with green checks, approved" width="640">
+<img src="docs/status-left.png" alt="status bar, left: NORMAL, the folder api, the agent working, branch feat/refunds, 3 behind main, 1 to push, pull request 128 with green checks" width="640">
 
-<img src="docs/status-right.png" alt="status bar, right: the mode keys under Ctrl, the direct keys under Alt, a warning count, memory on" width="900">
+<img src="docs/status-right.png" alt="status bar, right: the mode keys under Ctrl, the direct keys under Alt, marks for an agent that needs you and one that is done in other tabs, a warning count, memory on" width="900">
 
 | You see | It means |
 |---|---|
 | a coloured block: `NORMAL`, `PANE`, `LOCKED` … | the mode, in the mode's colour (the session's name in the tab bar takes the same colour) |
 | `api` | the folder or repository the focused pane works in |
-| ` feat/refunds` | the branch (`@a1b2c3d` when detached) |
+| `working`, `needs approval`, `has a question`, `failed` | what the agent in the focused pane is doing ([Agents](#agents)) |
+| `feat/refunds` | the branch (`@a1b2c3d` when detached) |
 | `↓3 behind main` | three commits behind its base: the pull request's base branch, else the default branch |
 | `↑1 to push` `↓2 to pull` | against the branch's own copy on the remote |
 | `+2` `~1` `?1` | staged, changed, untracked files |
-| ` #128` then a check, a cross or a clock | the pull request and its checks; `approved`, `changes requested`, `draft`, `merged` |
+| `#128` then a check, a cross or a dot | the pull request and its checks (the dot: still running); `approved`, `changes requested`, `draft`, `merged` |
 | red `conflicts with main` | bringing the base in would conflict (nothing is touched), or the pull request says so |
 | `rebased 2m ago` | ZellijChad just brought the branch up to date |
 | `auto` | auto-update is on for this repository |
+| a bell, a check, a cross at the right | agents that need you, are done or failed in other panes and sessions, with a count |
 | `memory on` / `memory off` | the memory of the Claude session in the pane |
 
-When the terminal is narrow the least important pieces go first: file counts, then the long labels, then the direct keys. The branch, the pull request and warnings stay.
+When the terminal is narrow the least important pieces go first: file counts, then the long labels, then the direct keys. How the pane stands (the branch, the pull request and its checks, the agent's state, warnings) stays.
 
 Inside a mode the bar shows that mode's keys, as zellij does:
 
-<img src="docs/status-pane.png" alt="status bar in pane mode: n new, arrows change focus, x close, u reopen closed, g git and pull request, m claude memory, c rename, f toggle fullscreen" width="900">
+<img src="docs/status-pane.png" alt="status bar in pane mode: n new, arrows move focus, x close, u reopen, g git, m memory, c rename, f fullscreen, w floating" width="900">
 
 A conflict, in the status bar and as a mark on its tab:
 
 <img src="docs/status-conflict.png" alt="status bar: branch fix/header, conflicts with main in red" width="640">
 
-<img src="docs/tabs.png" alt="tab bar: the session dev, tab 1 api active, tab 2 web with a red warning mark, tab 3 docs" width="480">
+<img src="docs/tabs.png" alt="tab bar: the session dev, tab 1 api with a working agent, tab 2 web with a conflict and an agent that needs approval, tab 3 docs with an agent that is done" width="480">
 
-Marks on a tab: a red warning (a conflict, a rebase left half done, a failed update), a bell (a Claude there asks for an answer), a green dot (a Claude there finished since you last looked), a spinner (a Claude there is working).
+Marks behind a tab's name: a bell (an agent there needs you), a check (one finished since you last looked), a cross (one failed), a sparkle (one is working), a count when there is more than one, and a red warning for git (a conflict, a rebase left half done, a failed update).
 
-Prefer zellij's own ribbons? Add `look "zellij"` to the `status-bar` alias in `config.kdl`: the keys and the reopen hints stay, the look is zellij's.
+**Edges.** The blocks end flat by default, where their cells end, so the bars look the same in every terminal. `edges = round`, `slant` or `arrow` in the settings gives them Powerline caps; some terminals draw those a pixel short of the cell (Ghostty 1.1 does), which shows as a notch.
+
+## Agents
+
+zellij 0.46 tracks what every pane needs: it marks panes, rolls the marks up to tabs and sessions, keeps an inbox and sends desktop notifications. Programs tell it their state with a short escape sequence (OSC 7501). Claude Code does not send it, so ZellijChad does it for Claude Code: `zchad-state`, a few lines of `sh`, runs from Claude Code's hooks and tells zellij on the pane's own terminal:
+
+| Claude Code | zellij hears |
+|---|---|
+| you send a prompt, a tool finishes | working |
+| a permission dialog opens | needs approval |
+| it asks you something | has a question |
+| the turn ends | done (until you look at the pane) |
+| the turn fails | failed |
+
+From there it is everywhere at once: the status bar, the tab bar, zellij's own frame markers, inbox and notifications.
+
+- <kbd>Alt</kbd> <kbd>a</kbd> goes to the pane that needs you, in whichever session it is. The status bar shows the key while something does.
+- `zchad agents` lists every Claude Code session in every running zellij session: where it is, what it does, its branch and pull request. `--json` for scripts and for other agents.
+
+  ```text
+  PANE     TAB      STATE           BRANCH              PR        WHERE
+  work:12  api      needs approval  feat/refunds ↓3     #128 ✓   ~/code/api
+  work:15  web      working         fix/header                   ~/code/web
+  eric:3   docs     done            main                         ~/code/docs
+  ```
+
+- `zchad send work:15 "run the tests again"` types into an agent's pane and presses Enter. It refuses while that pane waits on a permission dialog, because the text could answer it; `--force` if you mean it.
+- `zchad wait work:15` returns when the agent's turn ends or it asks something (`--until idle|blocked|any`, `--timeout`). It reads the hooks' state files, so a script or another agent can wait on one without asking zellij anything on a timer.
+- `zchad next` is <kbd>Alt</kbd> <kbd>a</kbd> from a shell.
+
+The idea of a terminal that knows what its agents are doing comes from [herdr](https://github.com/ogulcancelik/herdr). ZellijChad brings it to zellij, on zellij's own tracking, next to the git side.
 
 ## Git: branch, pull request, staying up to date
 
@@ -143,7 +178,7 @@ The first matching line wins. `pr=` names the GitHub CLI command that answers (a
 ## Claude Code
 
 - **Sessions resume.** After a crash or a reboot every Claude pane runs `claude --resume <its id>` in the directory the conversation started in. A closed Claude pane comes back the same way.
-- **Tabs show who needs you.** Working, asking, done since you last looked. The state is Claude Code's own (`~/.claude/sessions`), so it is right after an interrupt too.
+- **You see who needs you.** See [Agents](#agents). On zellij 0.42 the tab marks come from the hooks' state files instead: working, asking, done since you last looked.
 - **Memory per session.** `Ctrl p` `m` switches the memory of the Claude session in the pane off or on. Off means off for that session only: a hook refuses its reads and writes of Claude Code's memory files and of memory servers, the session is told so, and a resume starts Claude Code with `autoMemoryEnabled: false`. Other sessions are not touched.
 - **Memory where you want it.** `Alt g` then `p` lists what the session can keep its memory in: Claude Code's own memory files, and what it is connected to (MCP servers of every scope, enabled plugins). Choosing one closes the others for that session.
 - **Memory to a git remote.** `zchad memory remote <url>` makes the memory directory its own repository; after a turn that changed it, it is committed and pushed. A command of your own does the sending when you name one under `[memory.sync]`. `Alt g` then `s` switches that off for one session.
@@ -153,6 +188,7 @@ The first matching line wins. `pr=` names the GitHub CLI command that answers (a
 
 | Key | Does |
 |---|---|
+| <kbd>Alt</kbd> <kbd>a</kbd> | the pane that needs you, in any session (zellij 0.46) |
 | <kbd>Alt</kbd> <kbd>g</kbd> | the pane's menu: branch, pull request, update, auto-update, memory |
 | <kbd>Ctrl</kbd> <kbd>p</kbd> then <kbd>g</kbd> | the same menu |
 | <kbd>Ctrl</kbd> <kbd>p</kbd> then <kbd>m</kbd> | the memory of the Claude session in this pane: off or on |
@@ -181,6 +217,7 @@ Pick a number to attach (or resurrect), or type a new name. `zellij -l compact` 
 ```ini
 [ui]
 icons = nerd            # or plain
+edges = flat            # or round, slant, arrow
 
 [git]
 update = off            # off | auto | rebase | merge
@@ -203,10 +240,13 @@ pr_every = 120
 flowchart LR
     subgraph live["While you work"]
         H["Claude Code hooks"] --> S["snapshot<br/>pane → conversation"]
+        H --> ST["zchad-state<br/>OSC 7501 on the pane"]
+        ST --> Z["zellij's attention:<br/>panes, tabs, sessions, inbox"]
         W["watcher<br/>zellij's session files, once a second"] --> C["closed panes and tabs"]
         W --> G["per work tree: status, base,<br/>conflict forecast, pull request"]
         G --> U["update when safe<br/>(fast-forward, rebase, merge)"]
-        G --> B["status bar · tab bar<br/>(a file they read)"]
+        G --> B["status bar · tab bar"]
+        Z --> B
         G --> L["Claude Code status line"]
     end
     subgraph back["Coming back"]
@@ -220,24 +260,29 @@ flowchart LR
 ```
 
 - **`zchad`** is one Python file, no dependencies. Claude Code hooks tell it which conversation runs in which pane; it matches panes to zellij's saved layout by geometry.
+- **`zchad-state`** is plain `sh`, run by the hooks that change what a session is doing (a prompt, a finished tool, a permission dialog, the end of a turn). A hook has no terminal of its own, so it writes to the terminal of the Claude process it belongs to. It takes a few milliseconds and does nothing outside zellij or on a zellij that does not read the sequence.
 - **Before you attach** to a dead session, the shell wrapper runs `zchad sync`: the saved layout is rewritten so each Claude pane starts with `--resume`, and zellij's own bars are pointed at the new ones.
-- **The watcher** (`zchad watch`, one per machine, started on demand, exits when no session runs, restarts itself after an upgrade) reads zellij's session files once a second. One thread remembers what was closed and revives a session that came back without the fix. A second keeps the work tree records and leaves what the bars show in a small file per session, in the directory zellij gives its plugins as `/tmp`; the bar on screen reads it once a second. Slow work (fetch, the GitHub CLI, an update) runs in a small pool so nothing waits for it.
-- **No periodic zellij calls.** The watcher reads zellij's files and writes its own. It calls the zellij CLI only for what a key asks for (reopen, the menu), for a revive after a crash, and once for a session that has no saved layout yet. An earlier build piped the bars' data in with `zellij pipe` every few seconds, and a session with 46 panes froze under it: every CLI call is a client that connects and leaves, and zellij touches its panes for each.
-- **Three small WASM plugins.** `status-bar` and `tab-bar` are forks of zellij 0.42.2's own, with a second renderer and a file to read. `zc-helper` receives the keys (`MessagePlugin`) and runs `zchad` on the host, so nothing flashes on screen.
+- **The watcher** (`zchad watch`, one per machine, started on demand, exits when no session runs, restarts itself after an upgrade) reads zellij's session files once a second. One thread remembers what was closed and revives a session that came back without the fix. A second keeps the work tree records and leaves what the bars show in a small file per session, in the directory zellij gives its plugins as `/tmp`; the bar on screen reads it once a second. Agent states do not wait for that: zellij hands them to the bars the moment they change. Slow work (fetch, the GitHub CLI, an update) runs in a small pool so nothing waits for it.
+- **No periodic zellij calls.** The watcher reads zellij's files and writes its own. It calls the zellij CLI only for what a key or a command asks for (reopen, the menu, `zchad agents`), for a revive after a crash, and once for a session that has no saved layout yet. An earlier build piped the bars' data in with `zellij pipe` every few seconds, and a session with 46 panes froze under it: every CLI call is a client that connects and leaves, and zellij touches its panes for each.
+- **Three small WASM plugins.** `status-bar` and `tab-bar` draw the bars; the status bar reads the keymap with code taken from zellij's own status bar (`plugins/status-bar/src/keys.rs`). The status bar redraws when the mode, the focus, the focused agent or the data changes, not on every cursor move. `zc-helper` receives the keys (`MessagePlugin`) and runs `zchad` on the host, so nothing flashes on screen.
 
 ## Keeping up with zellij
 
-ZellijChad is not a fork of zellij. It runs on the zellij you have installed, and only two folders come from zellij's source: `plugins/status-bar` and `plugins/tab-bar`. Those are kept in step like this:
+ZellijChad is not a fork of zellij. It runs on the zellij you have installed. The bars started as copies of zellij's status bar and tab bar; since zellij 0.46 merged its bars into one shared plugin, ZellijChad keeps only the part that reads the keymap. They are kept in step like this:
 
-- The branch [`vendor/zellij`](https://github.com/Eric-Jalal/ZellijChad/tree/vendor/zellij) holds zellij's untouched copies, one commit per zellij release. `main` has that branch merged in, so git knows which lines are zellij's and which are ours.
-- `tools/upstream.py` says which release ours are based on and what zellij's latest is. `tools/upstream.py diff` shows what zellij changed in its bars since. `tools/upstream.py pull` puts the new release on the vendor branch and merges it into the branch you are on; git asks only where both sides touched the same lines, and follows files that zellij moved.
+- The branch [`vendor/zellij`](https://github.com/Eric-Jalal/ZellijChad/tree/vendor/zellij) holds zellij's untouched bar plugins, one commit per release, and `plugins/UPSTREAM` names the release ours follow.
+- `tools/upstream.py` says which release that is and what zellij's latest is. `tools/upstream.py diff` shows what zellij changed in its bars since, with the full diff of the files `keys.rs` comes from. After the port (carry what matters into `keys.rs`, move the plugins to the new `zellij-tile`, run the tests against that zellij), `tools/upstream.py record` puts the release on the vendor branch and notes it in `plugins/UPSTREAM`.
 - A weekly check opens an issue here when zellij publishes a release.
 
-Where it stands: the bars are based on **zellij 0.42.2** and the latest zellij is **0.46.1**. In 0.46 zellij merged its status bar, tab bar and compact bar into one plugin, so that port is more than a merge. Until it is done, ZellijChad needs zellij 0.42.
+Where it stands: ZellijChad follows **zellij 0.46.1**, the latest release.
 
 ## Commands
 
 ```text
+zchad agents [--json]     every Claude Code session: where, what it does, branch, pull request
+zchad send TARGET TEXT    type into an agent's pane and press Enter (TARGET: [SESSION:]PANE)
+zchad wait TARGET         until the agent's turn ends or it asks something
+zchad next                the pane that needs you, in any session
 zchad status [DIR]        branch, standing, pull request, what an update would do
 zchad update [DIR]        fetch, then fast-forward, rebase or merge the base in, if that is safe
 zchad undo [DIR]          put the branch back where it was before the last update
@@ -257,15 +302,27 @@ Everything it does is logged to `~/.local/state/zellij-claude/log`.
 ## FAQ
 
 <details>
+<summary><b>How do I see which Claude Code session needs me, across zellij tabs and sessions?</b></summary>
+
+With zellij 0.46 and ZellijChad, each tab shows a bell when an agent there waits for an approval or an answer, the status bar counts what needs you in every other session, and <kbd>Alt</kbd> <kbd>a</kbd> takes you to it. `zchad agents` lists them all in a shell. Claude Code's hooks tell zellij through `zchad-state`; zellij does the rest.
+</details>
+
+<details>
 <summary><b>How do I show the git branch and the pull request in zellij's status bar?</b></summary>
 
-Plain zellij cannot: its status bar knows modes and keys, and a plugin is not told a pane's directory. ZellijChad runs a small watcher beside zellij that reads each pane's directory from zellij's session files, asks git and the GitHub CLI, and leaves the result in a file that its own build of the status bar reads.
+Plain zellij cannot: its status bar knows modes and keys, and a plugin is not told a pane's directory. ZellijChad runs a small watcher beside zellij that reads each pane's directory from zellij's session files, asks git and the GitHub CLI, and leaves the result in a file that its status bar reads.
 </details>
 
 <details>
 <summary><b>Is there a zellij status bar that looks like NvChad or lualine?</b></summary>
 
-That is what these bars are after: a mode block, a folder block, flat text, slanted edges, a module at the right. The colours are taken from your zellij theme, so it follows catppuccin, tokyo-night, gruvbox and the rest.
+That is what these bars are after: a mode block, a folder block, flat text, a module at the right. The edges are flat by default; rounded, slanted or arrow ones are a setting away. The colours are taken from your zellij theme, so it follows catppuccin, tokyo-night, gruvbox and the rest.
+</details>
+
+<details>
+<summary><b>The slanted or rounded edges show a notch at the top</b></summary>
+
+Those edges are Powerline glyphs, and the terminal has to draw them exactly as tall as the cell. Some draw them a pixel short (Ghostty 1.1 does, with some fonts), and the colour behind shows through. That is why the default is `edges = flat`, which needs no glyph at all.
 </details>
 
 <details>
@@ -307,15 +364,16 @@ That is what plain resurrection does: it reruns `claude`. ZellijChad records eac
 <details>
 <summary><b>Does it work with tmux?</b></summary>
 
-No, it is built on zellij's session files and plugin system.
+No, it is built on zellij's session files, plugin system and attention tracking.
 </details>
 
 ## Compatibility
 
-- **zellij 0.42.x.** The bars are forks of 0.42.2's; the helper uses the 0.42 plugin API. Other versions get a warning from the installer. zellij 0.43 to 0.46 are not supported yet, see [Keeping up with zellij](#keeping-up-with-zellij).
-- **macOS:** tested end to end (`tests/`). **Linux:** the paths follow zellij's (`$XDG_RUNTIME_DIR`, `~/.cache/zellij`, `/proc`), not tested yet; reports welcome.
+- **zellij 0.46.** Tested with 0.46.1; a newer zellij gets a warning from the installer. **zellij 0.42** runs this version of `zchad` with the bars of ZellijChad 0.3.0 (no agent states). zellij 0.43 to 0.45 are not supported.
+- **macOS:** tested end to end (`tests/`), on zellij 0.46.1 and 0.42.2. **Linux:** the paths follow zellij's (`$XDG_RUNTIME_DIR`, `~/.cache/zellij`, `/proc`), not tested yet; reports welcome.
 - **zsh** for the wrapper (named sessions, file limit). Everything else does not depend on the shell.
 - **GitHub** for pull requests, through its CLI. Branch, standing and auto-update work with any remote.
+- **Claude Code** with the `PermissionRequest`, `Elicitation` and `PostToolUse` hook events for the full set of agent states (2.1 has them); with fewer events the states are coarser.
 - Running sessions pick up the keys at once (zellij reloads its config) but keep their old bars until they restart once.
 
 ## Tests
@@ -323,11 +381,12 @@ No, it is built on zellij's session files and plugin system.
 ```sh
 tests/test_git.py     # 65 checks: update rules, rebase and merge against throwaway repositories, a canned GitHub CLI, memory
 tests/e2e_git.py      # 23 checks in a real zellij session: bars, auto-update, conflict, the menu, the memory key
+tests/e2e_agents.py   # 14 checks on zellij 0.46: zchad-state, both bars, Alt a, zchad agents, send, wait, next
 tests/e2e_reopen.py   # the reopen keys, directories, the hidden helper
 tests/e2e_crash.py    # kills a zellij server and checks both ways back: watcher revive and sync + fix
 ```
 
-The session tests drive a real zellij client in a pty. They run in throwaway sessions, the git ones with their own `zchad` beside yours, and leave your sessions alone.
+The session tests drive a real zellij client in a pty. They run in throwaway sessions and leave yours alone; with `ZELLIJ_CLAUDE_STATE` set they get a `zchad` of their own, and with `ZELLIJ_SOCKET_DIR` another zellij version can run beside yours.
 
 ## Uninstall
 
@@ -337,6 +396,6 @@ The session tests drive a real zellij client in a pty. They run in throwaway ses
 
 ## Credits
 
-`plugins/status-bar` and `plugins/tab-bar` are modified copies of [zellij](https://github.com/zellij-org/zellij)'s plugins of the same names (MIT, Copyright (c) 2020 Zellij contributors). The look owes its idea to [NvChad](https://nvchad.com), and so does the name. ZellijChad is MIT licensed and is not affiliated with the zellij or NvChad projects.
+The bars started as modified copies of [zellij](https://github.com/zellij-org/zellij)'s status bar and tab bar, and `plugins/status-bar/src/keys.rs` is taken from zellij 0.46.1's (MIT, Copyright (c) 2020 Zellij contributors). The look owes its idea to [NvChad](https://nvchad.com), and so does the name. Knowing what each agent is doing is [herdr](https://github.com/ogulcancelik/herdr)'s idea. ZellijChad is MIT licensed and is not affiliated with the zellij, NvChad or herdr projects.
 
 The project started as `zellij-claude`. That name still works as a command, and the settings and state directories keep it.
