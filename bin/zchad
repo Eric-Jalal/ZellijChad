@@ -1760,7 +1760,9 @@ def config():
     def items(section):
         return [(k, v.strip()) for k, v in cp.items(section)] if cp.has_section(section) else []
 
+    edges = get("ui", "edges", "flat")
     data = {"icons": "plain" if get("ui", "icons", "nerd") in ("plain", "none", "ascii") else "nerd",
+            "edges": edges if edges in ("flat", "round", "slant", "arrow") else "flat",
             "update": get("git", "update", "off"),
             "fetch": get("git", "fetch", "on") != "off",
             "fetch_every": seconds("git", "fetch_every", 300),
@@ -2877,7 +2879,8 @@ def ui_tick(name, st, pool, force=False):
     infos = {repo[0]: keep_tree(name, repo, t["focused"], t["busy"], t["sids"], pool, force)
              for repo, t in trees.items()}
     g = glyphs()
-    payload = {"v": 1, "icons": config()["icons"], "panes": {}, "tabs": {}, "alerts": []}
+    payload = {"v": 1, "icons": config()["icons"], "edges": config()["edges"], "panes": {}, "tabs": {},
+               "alerts": []}
     marks = {}
     for pid, p in sorted(panes.items()):
         info = infos.get(p["top"])
@@ -3784,7 +3787,7 @@ def main():
     elif cmd == "config":
         conf = config()
         print("%s%s" % (CONFIG, "" if os.path.exists(CONFIG) else "  (not there: the defaults apply)"))
-        for key in ("icons", "update", "fetch", "fetch_every", "pr_every"):
+        for key in ("icons", "edges", "update", "fetch", "fetch_every", "pr_every"):
             print("  %-12s %s" % (key, conf[key]))
         for pattern, words in conf["remotes"]:
             print("  remote %-40s %s" % (pattern, words))
