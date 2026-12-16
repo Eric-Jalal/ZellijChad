@@ -4,7 +4,7 @@
 
 **zellij with bars that know your branch, your pull request and what every Claude Code session is doing. And sessions that survive anything.**
 
-[Website](https://eric-jalal.github.io/ZellijChad/) · [Install](#install) · [The bars](#the-bars) · [Agents](#agents) · [Git](#git-branch-pull-request-staying-up-to-date) · [Claude Code](#claude-code) · [Keys](#keys)
+[Website](https://zellijchad.dev) · [Install](#install) · [The bars](#the-bars) · [Agents](#agents) · [Git](#git-branch-pull-request-staying-up-to-date) · [Claude Code](#claude-code) · [Keys](#keys)
 
 [![zellij 0.46](https://img.shields.io/badge/zellij-0.46-a6e3a1?style=flat-square&labelColor=1e1e2e)](https://zellij.dev)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-resumes-cba6f7?style=flat-square&labelColor=1e1e2e)](https://docs.anthropic.com/en/docs/claude-code)
