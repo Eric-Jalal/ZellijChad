@@ -22,7 +22,9 @@ CONFIG=${ZELLIJ_CONFIG_FILE:-$ZDIR/config.kdl}
 OWN_CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/zellij-claude/config.ini
 STATE=$HOME/.local/state/zellij-claude
 RELEASE=https://github.com/Eric-Jalal/ZellijChad/releases/latest/download
-TESTED=0.42.2
+# the last release whose bars were made for zellij 0.42
+RELEASE_042=https://github.com/Eric-Jalal/ZellijChad/releases/download/v0.3.0
+TESTED=0.46.1
 WASM="status-bar tab-bar zc-helper"
 
 LINK=0 CLAUDE=1 UNINSTALL=0 ICONS=
@@ -50,6 +52,8 @@ HOOK="$BIN/zchad hook"
 # leaves at once unless some session has its memory switched off or moved
 GUARD="[ -e $STATE/memory/restricted ] || exit 0; exec $BIN/zchad hook"
 LINE="$BIN/zchad statusline"
+# what the Claude session in a pane is doing, told to zellij 0.46 (see bin/zchad-state)
+AGENT="$BIN/zchad-state"
 ZSHRC=${ZDOTDIR:-$HOME}/.zshrc
 SOURCE_LINE="[ -f \"$SHARE/zellij-claude.zsh\" ] && source \"$SHARE/zellij-claude.zsh\"  # zellij-claude"
 
@@ -59,23 +63,43 @@ claude_settings() {  # add|remove
     [ -f "$HOME/.claude/settings.json" ] || [ "$1" = add ] || return 0
     mkdir -p "$HOME/.claude"
     [ -f "$HOME/.claude/settings.json" ] && cp "$HOME/.claude/settings.json" "$HOME/.claude/settings.json.bak-zellij-claude"
-    python3 - "$1" "$HOOK" "$GUARD" "$LINE" <<'EOF'
+    python3 - "$1" "$HOOK" "$GUARD" "$LINE" "$AGENT" <<'EOF'
 import json, pathlib, sys
-mode, hook, guard, line = sys.argv[1:5]
+mode, hook, guard, line, agent = sys.argv[1:6]
 p = pathlib.Path.home() / ".claude/settings.json"
 d = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
 hooks = d.setdefault("hooks", {})
 OURS_HOOK = ("zchad hook", "zellij-claude hook")
 OURS_LINE = ("zchad statusline", "zellij-claude statusline")
-ours = {"SessionStart": hook, "Stop": hook, "SessionEnd": hook, "UserPromptSubmit": hook,
-        "Notification": hook, "PreToolUse": guard}
+
+
+def state(*words):
+    return agent + " " + " ".join(words)
+
+
+# per event: zchad's own hook, and what the session is doing now for zellij (zchad-state)
+ours = {"SessionStart": [hook, state("idle")], "UserPromptSubmit": [hook, state("working")],
+        "Notification": [hook], "Stop": [hook, state("done")], "SessionEnd": [hook, state("clear")],
+        "PreToolUse": [guard], "PostToolUse": [state("working")],
+        "PostToolUseFailure": [state("working")], "PermissionRequest": [state("blocked", "permission")],
+        "PermissionDenied": [state("working")], "Elicitation": [state("blocked", "question")],
+        "ElicitationResult": [state("working")], "StopFailure": [state("error")]}
+
+
+def is_ours(command):
+    # "zchad hook" ("zellij-claude hook" before the rename) and zchad-state, whatever version wrote them
+    return command.endswith(OURS_HOOK) or "/zchad-state " in command
+
+
 for ev in set(ours) | set(hooks):
     groups = hooks.setdefault(ev, [])
-    for g in groups:  # ours end in "zchad hook" ("zellij-claude hook" before the rename), whatever version wrote them
-        g["hooks"] = [h for h in g.get("hooks", []) if not h.get("command", "").endswith(OURS_HOOK)]
+    for g in groups:
+        g["hooks"] = [h for h in g.get("hooks", []) if not is_ours(h.get("command", ""))]
     groups[:] = [g for g in groups if g.get("hooks")]
     if mode == "add" and ev in ours:
-        groups.append({"hooks": [{"type": "command", "command": ours[ev], "timeout": 10}]})
+        for command in ours[ev]:
+            timeout = 5 if "/zchad-state " in command else 10
+            groups.append({"hooks": [{"type": "command", "command": command, "timeout": timeout}]})
     if not groups:
         del hooks[ev]
 if not hooks:
@@ -133,7 +157,7 @@ if [ "$UNINSTALL" = 1 ]; then
     python3 "$REPO/install/permissions.py" remove "$PLUGINS"
     zshrc remove && say "zsh line removed from $ZSHRC"
     [ -x "$BIN/zchad" ] && "$BIN/zchad" stop-watch 2>/dev/null || true
-    rm -f "$BIN/zchad" "$BIN/zellij-claude" "$BIN/claude-resume"
+    rm -f "$BIN/zchad" "$BIN/zellij-claude" "$BIN/zchad-state" "$BIN/claude-resume"
     for p in $WASM; do rm -f "$PLUGINS/$p.wasm"; done
     rm -rf "$SHARE"
     say "ZellijChad removed (its state stays in $STATE, its settings in $OWN_CONFIG)"
@@ -143,9 +167,18 @@ fi
 # ------------------------------------------------------------------ install
 
 ZV=$(zellij --version | awk '{print $NF}')
+# a zellij plugin runs only on the zellij version it was built for
 case $ZV in
-    0.42.*) ;;
-    *) warn "zellij $ZV: ZellijChad is tested with $TESTED; the bar plugins are built for 0.42" ;;
+    0.46.*) BARS=current ;;
+    0.4[7-9].*|0.[5-9]*|[1-9]*)
+        BARS=current
+        warn "zellij $ZV: ZellijChad is tested with $TESTED; if the bars do not show, tell us" ;;
+    0.42.*)
+        BARS=v0.3.0
+        warn "zellij $ZV: installing the bars of ZellijChad 0.3.0, the last made for 0.42."
+        warn "the new bars (agent states, Octicons, flat edges) need zellij 0.46" ;;
+    *) echo "zellij $ZV is not supported: ZellijChad needs zellij 0.46 (or 0.42, with the bars of ZellijChad 0.3.0)" >&2
+       exit 1 ;;
 esac
 case "$ICONS" in
     "") ICONS=$(pick_icons) ;;
@@ -156,6 +189,7 @@ esac
 install_file "$REPO/bin/zchad" "$BIN/zchad"
 # the name the project started under: hooks, plugins and shell lines of earlier installs call it
 ln -sf zchad "$BIN/zellij-claude.zc-new" && mv -f "$BIN/zellij-claude.zc-new" "$BIN/zellij-claude"
+install_file "$REPO/bin/zchad-state" "$BIN/zchad-state"
 install_file "$REPO/bin/claude-resume" "$BIN/claude-resume"
 install_file "$REPO/shell/zellij-claude.zsh" "$SHARE/zellij-claude.zsh"
 install_file "$REPO/config.example.ini" "$SHARE/config.example.ini"
@@ -171,8 +205,35 @@ else
     say "settings kept: $OWN_CONFIG"
 fi
 
+sha256() {
+    if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | awk '{print $1}'
+}
+
+# downloads the plugins of a release and checks them against its SHA256SUMS
+fetch_plugins() {  # release URL
+    command -v curl >/dev/null || { echo "curl is required to download the plugins" >&2; exit 1; }
+    sums=$(curl -fsSL "$1/SHA256SUMS") || { echo "could not download $1/SHA256SUMS" >&2; exit 1; }
+    for p in $WASM; do
+        if ! curl -fsSL "$1/$p.wasm" -o "$PLUGINS/$p.wasm.zc-new"; then
+            rm -f "$PLUGINS/$p.wasm.zc-new"
+            echo "could not download $p.wasm; install Rust and run: rustup target add wasm32-wasip1" >&2
+            exit 1
+        fi
+        want=$(printf '%s\n' "$sums" | awk -v f="$p.wasm" '$2 == f || $2 == "*" f {print $1}')
+        if [ -z "$want" ] || [ "$(sha256 "$PLUGINS/$p.wasm.zc-new")" != "$want" ]; then
+            rm -f "$PLUGINS/$p.wasm.zc-new"
+            echo "$p.wasm does not match the release's SHA256SUMS; nothing installed" >&2
+            exit 1
+        fi
+    done
+    for p in $WASM; do mv "$PLUGINS/$p.wasm.zc-new" "$PLUGINS/$p.wasm"; done
+}
+
 mkdir -p "$PLUGINS"
-if command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | grep -q wasm32-wasip1; then
+if [ "$BARS" = v0.3.0 ]; then
+    say "downloading the 0.42 plugins of ZellijChad 0.3.0"
+    fetch_plugins "$RELEASE_042"
+elif command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | grep -q wasm32-wasip1; then
     say "building the plugins (cargo, wasm32-wasip1)"
     (cd "$REPO/plugins" && ZELLIJ_CLAUDE_BIN="$BIN/zellij-claude" cargo build --release --target wasm32-wasip1 --quiet)
     for p in $WASM; do
@@ -181,15 +242,7 @@ if command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | g
     done
 else
     say "downloading the prebuilt plugins (no Rust wasm32-wasip1 toolchain here)"
-    command -v curl >/dev/null || { echo "curl is required to download the plugins" >&2; exit 1; }
-    for p in $WASM; do
-        if ! curl -fsSL "$RELEASE/$p.wasm" -o "$PLUGINS/$p.wasm.zc-new"; then
-            rm -f "$PLUGINS/$p.wasm.zc-new"
-            echo "could not download $p.wasm; install Rust and run: rustup target add wasm32-wasip1" >&2
-            exit 1
-        fi
-        mv "$PLUGINS/$p.wasm.zc-new" "$PLUGINS/$p.wasm"
-    done
+    fetch_plugins "$RELEASE"
 fi
 say "plugins in $PLUGINS"
 
@@ -229,6 +282,8 @@ cat <<EOF
     Ctrl p  u / g / m    reopen the last closed pane / the menu / Claude's memory on or off
     Ctrl t  u            reopen the last closed tab
     Alt u                reopen whatever you closed last
+    Alt a                the pane that needs you, in any session (zellij 0.46)
+    zchad agents         every Claude session: where, what it does, branch, pull request
     zchad status         the branch here, its pull request, what an update would do
     claude-resume        open any Claude Code conversation where it lived
 

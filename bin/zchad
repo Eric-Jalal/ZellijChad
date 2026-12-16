@@ -15,6 +15,14 @@ Sessions
   reopen WHAT   reopen the last closed pane|tab|last [--session NAME | --server-pid PID]
   closed [NAME] list what can be reopened
 
+Agents (every Claude Code session in every zellij session)
+  agents [--json]   where each one is, what it does, its branch and pull request
+  next          go to the pane that needs you, in any session (zellij 0.46)
+  wait TARGET   wait until an agent stops working; prints what it does then
+                (--until idle|blocked|any, --timeout SECONDS; TARGET: [SESSION:]PANE)
+  send TARGET TEXT   type TEXT into an agent's pane and press Enter (zellij 0.46); refused
+                while it waits on a permission dialog, unless --force
+
 Git (for the work tree of DIR, default: here)
   status [DIR]  branch, standing against the base branch, pull request, what an update would do
   update [DIR]  fetch, then fast-forward, rebase or merge the base branch in, if that is safe
@@ -343,6 +351,27 @@ def zellij_version():
         out = subprocess.run(["zellij", "--version"], capture_output=True, text=True).stdout.split()
         _VERSION = out[-1] if out else ""
     return _VERSION
+
+
+def native_attention():
+    """Whether zellij tracks what an agent does itself (0.46: the program status sequence that
+    zchad-state sends, rolled up to tabs and sessions, notifications, the inbox)."""
+    return version_tuple() >= (0, 46, 0)
+
+
+def mark_native_attention():
+    """zchad-state (plain sh, run by Claude's hooks) sends its sequence only while this file
+    exists: the zellij in use reads it."""
+    path = os.path.join(STATE, "osc7501")
+    try:
+        if native_attention():
+            if not os.path.exists(path):
+                os.makedirs(STATE, exist_ok=True)
+                open(path, "w").close()
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
 
 
 def version_tuple(v=None):
@@ -1573,6 +1602,7 @@ def watch():
     while True:
         if time.time() - granted > 5:
             granted = time.time()
+            mark_native_attention()
             try:
                 if grant_permissions():
                     log("watch: the plugins' entries were missing from zellij's permissions.kdl; written again")
@@ -2548,13 +2578,14 @@ def memory_remote(mdir, url):
 UI_STATE = os.path.join(STATE, "ui")
 TREES = os.path.join(GIT_STATE, "trees")
 GLYPHS = {
-    # Nerd Font code points: powerline branch, octicons pull request and merge, Font Awesome for
-    # the rest (warning, check, times, clock, database, bell, spinner, refresh)
-    "nerd": {"branch": "\ue0a0 ", "pr": "\uf407 ", "merged": "\uf419 ", "warn": "\uf071", "ok": "\uf00c",
-             "fail": "\uf00d", "wait": "\uf017", "memory": "\uf1c0", "ask": "\uf0f3", "busy": "\uf110",
-             "done": "●", "updated": "\uf021"},
-    "plain": {"branch": "", "pr": "PR ", "merged": "PR ", "warn": "!", "ok": "✓", "fail": "✗",
-              "wait": "…", "memory": "", "ask": "?", "busy": "…", "done": "●",
+    # GitHub's Octicons, as every Nerd Font carries them: git-branch, git-pull-request (and its
+    # draft, closed and merged forms), alert-fill, check, x, dot-fill (a check still running, as
+    # GitHub shows it), database, bell-fill, sparkle-fill, check-circle-fill, sync
+    "nerd": {"branch": "\uf418 ", "pr": "\uf407 ", "draft": "\uf4dd ", "closed": "\uf4dc ",
+             "merged": "\uf419 ", "warn": "\uf40c", "ok": "\uf42e", "fail": "\uf467", "wait": "\uf444",
+             "memory": "\uf472", "ask": "\uf476", "busy": "\uf51b", "done": "\uf4a4", "updated": "\uf46a"},
+    "plain": {"branch": "", "pr": "PR ", "draft": "PR ", "closed": "PR ", "merged": "PR ", "warn": "!",
+              "ok": "✓", "fail": "✗", "wait": "…", "memory": "", "ask": "?", "busy": "…", "done": "●",
               "updated": "↻"},
 }
 SAVED = ("top", "name", "branch", "oid", "upstream", "up_ahead", "up_behind", "staged", "changed",
@@ -2630,7 +2661,7 @@ def tree_spans(info, auto):
     pr = info.get("pr") or {}
     if pr:
         colour = {"open": "green", "draft": "dim", "merged": "magenta", "closed": "red"}.get(pr["state"], "dim")
-        label = "%s#%s" % (g["merged"] if pr["state"] == "merged" else g["pr"], pr["number"])
+        label = "%s#%s" % (g.get(pr["state"], g["pr"]), pr["number"])
         if pr["state"] != "open":
             label += " " + pr["state"]
         out.append(span(label, colour, 1))
@@ -2870,7 +2901,9 @@ def ui_tick(name, st, pool, force=False):
         spans = []
         if m.get("warn"):
             spans.append(span(g["warn"], "red"))
-        if m.get("ask"):
+        if native_attention():
+            pass  # zellij marks the tab itself, from what zchad-state tells it
+        elif m.get("ask"):
             spans.append(span(g["ask"], "yellow"))
         elif m.get("done"):
             spans.append(span(g["done"], "green"))
@@ -2925,6 +2958,8 @@ MODE_TEXT = {"off": "off", "auto": "on (rebase what is local, merge what is push
 
 
 def paint(text, colour="", bold=False):
+    if not sys.stdout.isatty():
+        return text
     return "\x1b[%s%sm%s\x1b[0m" % ("1;" if bold else "", ANSI.get(colour, "39"), text)
 
 
@@ -3317,6 +3352,150 @@ def target_session(opts):
     return name
 
 
+# ---------------------------------------------------------------- agents
+
+ATTENTION_WORDS = {"Working": "working", "Done": "done", "Failed": "failed", "Idle": "idle",
+                   "Quiet": "idle", "NewOutput": "idle"}
+KIND_WORDS = {"Permission": "needs approval", "Question": "has a question", "Auth": "needs login"}
+STATE_COLOURS = {"working": "cyan", "done": "green", "failed": "red", "idle": "dim"}
+
+
+def zellij_attention(name):
+    """{pane id: (state words, blocked kind)} from zellij 0.46's own tracking, one CLI call
+    (this runs when asked, never on a timer)."""
+    if not native_attention():
+        return {}
+    try:
+        out = json.loads(zj(name, "list-panes", "-a", "-j", check=False) or "[]")
+    except (ValueError, subprocess.TimeoutExpired):
+        return {}
+    found = {}
+    for p in out:
+        if p.get("is_plugin"):
+            continue
+        a = p.get("attention") or {}
+        kind = (a.get("detail") or {}).get("kind")
+        status = a.get("status") or "Idle"
+        word = KIND_WORDS.get(kind, "needs you") if status == "NeedsYou" else ATTENTION_WORDS.get(status, "idle")
+        found[str(p.get("id"))] = (word, kind)
+    return found
+
+
+def agents():
+    """Every Claude session the watcher knows, in every live zellij session."""
+    out = []
+    for name in sorted(live_names()):
+        record = read_json(os.path.join(UI_STATE, name + ".json")) or {}
+        try:
+            with open(os.path.join(session_dir(name), "session-metadata.kdl")) as f:
+                tabs = meta_state(f.read())["tabs"]
+        except (OSError, ValueError):
+            tabs = []
+        claudes = {pid: p for pid, p in (record.get("panes") or {}).items() if p.get("sid")}
+        native = zellij_attention(name) if claudes else {}
+        for pid, p in sorted(claudes.items(), key=lambda kv: (kv[1].get("tab", 0), int(kv[0]))):
+            state = {"busy": "working", "ask": "needs you", "idle": "idle"}.get(p.get("state"), "idle")
+            kind = None
+            if pid in native:
+                state, kind = native[pid]
+            info = saved_tree(p["top"]) if p.get("top") else None
+            pr = (info or {}).get("pr") or {}
+            out.append({"session": name, "pane": int(pid), "tab": p.get("tab"),
+                        "tab_name": tabs[p["tab"]] if isinstance(p.get("tab"), int) and p["tab"] < len(tabs) else None,
+                        "state": state, "kind": kind, "session_id": p["sid"], "cwd": p.get("cwd"),
+                        "top": p.get("top"),
+                        "repo": (info or {}).get("name"), "branch": (info or {}).get("branch"),
+                        "behind": (info or {}).get("behind") or 0, "base": (info or {}).get("base_name"),
+                        "pr": pr.get("number"), "pr_state": pr.get("state"), "checks": pr.get("checks"),
+                        "focused": record.get("focused") == pid})
+    return out
+
+
+def short(text, width):
+    return text if len(text) <= width else text[:width - 1] + "…"
+
+
+def print_agents(rows):
+    if not rows:
+        print("no Claude sessions in the running zellij sessions (the watcher lists them: zchad ensure-watch)")
+        return
+    g = glyphs()
+    table = []
+    for r in rows:
+        branch = r["branch"] or ""
+        if branch and r["behind"]:
+            branch += " ↓%d" % r["behind"]
+        pr = ""
+        if r["pr"]:
+            pr = "#%s" % r["pr"]
+            pr += {"pass": " " + g["ok"], "fail": " " + g["fail"], "pending": " " + g["wait"]}.get(r["checks"] or "", "")
+            if r["pr_state"] not in (None, "open"):
+                pr += " " + r["pr_state"]
+        where = r["top"] or r["cwd"] or ""
+        if where.startswith(HOME):
+            where = "~" + where[len(HOME):]
+        table.append(("%s:%d" % (r["session"], r["pane"]), short(r["tab_name"] or "", 24), r["state"],
+                      branch, pr, where))
+    heads = ("PANE", "TAB", "STATE", "BRANCH", "PR", "WHERE")
+    widths = [max(len(h), *(len(t[i]) for t in table)) for i, h in enumerate(heads)]
+    print("  ".join(paint(h.ljust(widths[i]), "dim") for i, h in enumerate(heads)).rstrip())
+    for t in table:
+        colour = STATE_COLOURS.get(t[2], "orange")
+        cells = [t[0].ljust(widths[0]), t[1].ljust(widths[1]), paint(t[2].ljust(widths[2]), colour, colour == "orange"),
+                 t[3].ljust(widths[3]), t[4].ljust(widths[4]), t[5]]
+        print("  ".join(cells).rstrip())
+
+
+def parse_target(target):
+    """[SESSION:]PANE -> (session, pane id)."""
+    name, _, pane = (target or "").rpartition(":")
+    name = name or os.environ.get("ZELLIJ_SESSION_NAME")
+    pane = pane.replace("terminal_", "")
+    if not name or not pane.isdigit():
+        sys.exit("TARGET is [SESSION:]PANE, e.g. work:12 (zchad agents lists them)")
+    return name, int(pane)
+
+
+def agent_state(name, pane):
+    """What the Claude session in a pane does, from the hooks' state files (no zellij call)."""
+    record = read_json(os.path.join(UI_STATE, name + ".json")) or {}
+    p = (record.get("panes") or {}).get(str(pane)) or {}
+    if not p.get("sid"):
+        return None
+    state, _ = claude_state(p["sid"])
+    return {"busy": "working", "ask": "blocked", "idle": "idle"}.get(state, "idle")
+
+
+def wait_for_agent(target, until="any", timeout=None):
+    """Waits until the agent in TARGET is idle (its turn ended), blocked (it asks something), or
+    either; returns that state, or None at the timeout. Reads files every half second."""
+    name, pane = parse_target(target)
+    end = time.time() + timeout if timeout else None
+    wanted = {"idle": ("idle",), "blocked": ("blocked",), "any": ("idle", "blocked")}[until]
+    seen_working = False
+    while end is None or time.time() < end:
+        state = agent_state(name, pane)
+        if state is None:
+            sys.exit("no Claude session known in %s:%d (zchad agents lists them)" % (name, pane))
+        seen_working |= state == "working"
+        if state in wanted:
+            return state
+        time.sleep(0.5)
+    return None
+
+
+def send_to_agent(target, text, force=False):
+    name, pane = parse_target(target)
+    if not native_attention():
+        sys.exit("zchad send needs zellij 0.46 (it types into a pane that is not focused)")
+    state = zellij_attention(name).get(str(pane), ("idle", None))
+    if state[1] == "Permission" and not force:
+        sys.exit("%s:%d waits on a permission dialog; typed text could answer it. Look first, or --force"
+                 % (name, pane))
+    zj(name, "write-chars", "--pane-id", "terminal_%d" % pane, text)
+    zj(name, "write", "--pane-id", "terminal_%d" % pane, "13")
+
+
 def memory_command(args):
     """zchad memory [on|off|toggle|sync|providers|provider ID|remote URL]
     for the Claude session of a pane (--session NAME --pane ID, default: the focused one) or --sid."""
@@ -3559,6 +3738,31 @@ def main():
         print("%s: auto-update %s" % (repo[0], MODE_TEXT[mode]))
     elif cmd == "memory":
         memory_command(sys.argv[2:])
+    elif cmd == "agents":
+        rows = agents()
+        if "--json" in sys.argv[2:]:
+            print(json.dumps(rows, indent=1, ensure_ascii=False))
+        else:
+            print_agents(rows)
+    elif cmd == "next":
+        if not native_attention():
+            sys.exit("zchad next needs zellij 0.46 (zellij 0.42 does not track what panes need)")
+        subprocess.run(["zellij", "action", "go-to-next-attention"])
+    elif cmd == "wait":
+        opts, rest = options(sys.argv[2:], "--until", "--timeout")
+        until = opts.get("--until", "any")
+        if not rest or until not in ("idle", "blocked", "any"):
+            sys.exit("usage: zchad wait [SESSION:]PANE [--until idle|blocked|any] [--timeout SECONDS]")
+        state = wait_for_agent(rest[0], until, float(opts["--timeout"]) if opts.get("--timeout") else None)
+        if state is None:
+            print("still working")
+            sys.exit(2)
+        print(state)
+    elif cmd == "send":
+        args = [a for a in sys.argv[2:] if a != "--force"]
+        if len(args) < 2:
+            sys.exit("usage: zchad send [SESSION:]PANE TEXT [--force]")
+        send_to_agent(args[0], " ".join(args[1:]), "--force" in sys.argv[2:])
     elif cmd in ("menu", "memory-toggle"):
         opts, _ = options(sys.argv[2:], "--session", "--pane", "--server-pid")
         name = target_session(opts)

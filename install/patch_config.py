@@ -53,6 +53,11 @@ BINDS = [  # (mode node, its arguments, key, lines at 4 spaces, what it does)
      "reopen whatever was closed last"),
     ("shared_except", ["locked"], "Alt g", direct("Alt g", "zc-menu", "open"), "the pane's menu"),
 ]
+if zc.version_tuple() >= (0, 46, 0):
+    # zellij 0.46 tracks what agents do (zchad-state tells it for Claude): jump to the one that
+    # needs you, in any session
+    BINDS.append(("shared_except", ["locked"], "Alt a", ['bind "Alt a" {', "    GoToNextAttention", "}"],
+                  "go to the pane that needs you, in any session"))
 # every distinct message runs in its own helper instance (the message is part of its configuration)
 MESSAGES = [("zc-reopen", "pane"), ("zc-reopen", "tab"), ("zc-reopen", "last"),
             ("zc-menu", "open"), ("zc-memory", "toggle")]
