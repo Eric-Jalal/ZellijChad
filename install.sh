@@ -10,9 +10,20 @@
 # Where things go (override with the variables):
 #   ZELLIJ_CLAUDE_PREFIX  ~/.local           scripts in $PREFIX/bin, shell file in $PREFIX/share/zellij-claude
 #   ZELLIJ_CONFIG_DIR     ~/.config/zellij   plugins in $ZELLIJ_CONFIG_DIR/plugins, config.kdl patched there
+#
+# Installed by Homebrew, the same script runs as `zchad setup` (same options).
 set -eu
 
 REPO=$(cd "$(dirname "$0")" && pwd)
+# A package (Homebrew) brings this script along with the plugins of its release in prebuilt/ and
+# a file called `packaged` that names the package's lasting path (Homebrew's opt/ link, which
+# outlives upgrades). Everything is then linked there instead of copied, so upgrading the package
+# updates the commands and the plugins in place and no setup has to run again.
+PACKAGED_BY= PACKAGED_ROOT=
+if [ -f "$REPO/packaged" ]; then
+    . "$REPO/packaged"
+    REPO=${PACKAGED_ROOT:-$REPO}
+fi
 PREFIX=${ZELLIJ_CLAUDE_PREFIX:-$HOME/.local}
 BIN=$PREFIX/bin
 SHARE=$PREFIX/share/zellij-claude
@@ -35,11 +46,12 @@ while [ $# -gt 0 ]; do
         --uninstall) UNINSTALL=1 ;;
         --icons) shift; ICONS=${1:-} ;;
         --icons=*) ICONS=${1#--icons=} ;;
-        -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
+[ -n "$PACKAGED_BY" ] && LINK=1
 
 say() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m==>\033[0m %s\n' "$*" >&2; }
@@ -161,6 +173,7 @@ if [ "$UNINSTALL" = 1 ]; then
     for p in $WASM; do rm -f "$PLUGINS/$p.wasm"; done
     rm -rf "$SHARE"
     say "ZellijChad removed (its state stays in $STATE, its settings in $OWN_CONFIG)"
+    [ "$PACKAGED_BY" = homebrew ] && say "the commands themselves go with: brew uninstall zellijchad"
     exit 0
 fi
 
@@ -230,7 +243,15 @@ fetch_plugins() {  # release URL
 }
 
 mkdir -p "$PLUGINS"
-if [ "$BARS" = v0.3.1 ]; then
+# the plugins a package brought along, one folder per zellij they run on
+case $BARS in
+    v0.3.1) PREBUILT=$REPO/prebuilt/zellij-0.42 ;;
+    *) PREBUILT=$REPO/prebuilt/zellij-0.46 ;;
+esac
+if [ -f "$PREBUILT/zc-helper.wasm" ]; then
+    say "the plugins that came with the package (${PREBUILT##*/})"
+    for p in $WASM; do install_file "$PREBUILT/$p.wasm" "$PLUGINS/$p.wasm"; done
+elif [ "$BARS" = v0.3.1 ]; then
     say "downloading the 0.42 plugins of ZellijChad 0.3.1"
     fetch_plugins "$RELEASE_042"
 elif command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | grep -q wasm32-wasip1; then
@@ -293,3 +314,11 @@ cat <<EOF
   zellij attach <name>: their Claude panes resume). New Claude sessions get the new hooks.
 
 EOF
+if [ "$PACKAGED_BY" = homebrew ]; then
+    cat <<EOF
+  Installed with Homebrew: brew upgrade zellijchad updates the commands and the plugins in
+  place, nothing to run again (do run zchad setup again after zellij moves to a new minor
+  version). Before brew uninstall zellijchad, run zchad setup --uninstall.
+
+EOF
+fi

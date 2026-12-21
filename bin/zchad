@@ -37,6 +37,10 @@ Claude's memory (for the Claude session of a pane: --session NAME --pane ID, or 
   memory sync              send the memory directory to its git remote now
   memory remote URL        make the memory directory a git repository with this remote
 
+Install
+  setup [OPTIONS]   wire zchad into zellij, Claude Code and zsh for this user, with the installer
+                that came with it (after brew install); --icons nerd|plain, --no-claude, --uninstall
+
 Plumbing
   watch         the watcher: closed panes and tabs, revive, git and pull requests, the bars
                 (one per machine; started by ensure-watch, restarts itself after an upgrade)
@@ -3654,6 +3658,17 @@ def hook():
     os._exit(0)
 
 
+def setup(args):
+    """Runs the installer that came with this zchad. Homebrew puts the commands in place but may
+    not touch a home directory, so the user runs this once: it patches zellij's config, adds
+    Claude Code's hooks and the zsh line, the way ./install.sh does from a clone."""
+    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "install.sh")
+    if not os.path.isfile(script):
+        sys.exit("zchad setup runs the installer that comes with zchad, and there is none beside %s.\n"
+                 "In a clone of the repository, run ./install.sh there." % os.path.realpath(__file__))
+    os.execv("/bin/sh", ["/bin/sh", os.path.normpath(script)] + args)
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
     if cmd == "hook":
@@ -3683,6 +3698,10 @@ def main():
                   sum(1 for l in out if "/ pane" in l), file=sys.stderr)
     elif cmd == "check":
         check()
+    elif cmd == "setup":
+        setup(sys.argv[2:])
+    elif cmd in ("help", "-h", "--help"):
+        print(__doc__)
     elif cmd == "watch":
         watch()
     elif cmd == "ensure-watch":

@@ -288,7 +288,7 @@ details p{color:var(--muted);margin:6px 0 4px 2ch}
 <section id="readme" data-n="1" aria-labelledby="h-readme">
   <div class="pane">
     <span class="ttl">~/zellijchad</span><span class="sz" aria-hidden="true"></span>
-    <p class="cmt"># v0.4.0 · zellij 0.46.1 · MIT · plugins for stock zellij, not a fork</p>
+    <p class="cmt"># v0.4.1 · zellij 0.46.1 · MIT · plugins for stock zellij, not a fork</p>
     <h1 id="h-readme" class="sr">ZellijChad</h1>
 <pre class="logo" aria-hidden="true"><span class="z"><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i></span><span class="c"> <i class="f">██████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>  <i class="f">██</i><i class="s">╗</i> <i class="f">█████</i><i class="s">╗</i> <i class="f">██████</i><i class="s">╗</i> </span>
 <span class="z"><i class="s">╚══</i><i class="f">███</i><i class="s">╔╝</i><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i></span><span class="c"><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i></span>
@@ -572,7 +572,7 @@ Auto-merging src/Header.tsx
   <div class="pane">
     <span class="ttl">/proc/zellijchad</span><span class="sz" aria-hidden="true"></span>
     <h2 id="h-proc"><span class="h">## </span>Internals, for the curious</h2>
-    <p class="lede" style="margin:0">How it works, with real numbers from v0.4.0. Nothing here is a mock-up except the session ids and the tree id.</p>
+    <p class="lede" style="margin:0">How it works, with real numbers from v0.4.1. Nothing here is a mock-up except the session ids and the tree id.</p>
   </div>
   <div>
     <div class="pane">
@@ -600,7 +600,7 @@ a07e5512c9f3|dev</pre>
     <div class="pane">
       <span class="ttl">wc</span><span class="sz" aria-hidden="true"></span>
 <pre><span class="ps">❯ </span>wc -l bin/zchad bin/zchad-state plugins/*/src/*.rs
-    3802 bin/zchad
+    3821 bin/zchad
       40 bin/zchad-state
     1050 plugins/status-bar/src/keys.rs
      197 plugins/status-bar/src/main.rs
@@ -608,13 +608,13 @@ a07e5512c9f3|dev</pre>
      393 plugins/tab-bar/src/main.rs
      131 plugins/zc-helper/src/main.rs
      708 plugins/zc-ui/src/lib.rs
-    6941 total</pre>
+    6960 total</pre>
       <p class="dim" style="margin:0"><code>keys.rs</code> is the only code borrowed from zellij's bars. <code>tools/upstream.py diff</code> shows what changed upstream, and a weekly job opens an issue for every new zellij release.</p>
     </div>
   </div>
   <div>
     <div class="pane">
-      <span class="ttl">v0.4.0 assets</span><span class="sz" aria-hidden="true"></span>
+      <span class="ttl">v0.4.1 assets</span><span class="sz" aria-hidden="true"></span>
 <pre><span class="ps">❯ </span>ls -l *.wasm | awk '{print $5, $9}'
 1903114 status-bar.wasm
 1761993 tab-bar.wasm
@@ -627,7 +627,7 @@ d4c476d0137758b134b86163e8c4b9d9e45a81e679d0396bea11c264742479c7  tab-bar.wasm
 status-bar.wasm: <span class="green">OK</span>
 tab-bar.wasm: <span class="green">OK</span>
 zc-helper.wasm: <span class="green">OK</span></pre>
-      <p class="dim" style="margin:0">With Rust around, the installer builds the plugins. Without it, it downloads them and installs nothing unless every checksum matches.</p>
+      <p class="dim" style="margin:0">With Rust around, the installer builds the plugins. Without it, it downloads them and installs nothing unless every checksum matches. The Homebrew formula pins the same sums.</p>
     </div>
   </div>
   <div class="pane">
@@ -651,13 +651,17 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   <div class="rule"><b>7</b> install</div>
   <div class="split">
     <div class="pane">
-      <span class="ttl">./install.sh</span><span class="sz" aria-hidden="true"></span><span class="ft" aria-hidden="true">EXIT CODE: 0 &nbsp;&lt;ENTER&gt; re-run, &lt;ESC&gt; drop to shell, &lt;Ctrl-c&gt; exit</span>
-      <h2 id="h-install"><span class="h">## </span>Three lines</h2>
-<pre class="box" id="cmd"><span class="ps">❯ </span>git clone https://github.com/Eric-Jalal/ZellijChad
+      <span class="ttl">zchad setup</span><span class="sz" aria-hidden="true"></span><span class="ft" aria-hidden="true">EXIT CODE: 0 &nbsp;&lt;ENTER&gt; re-run, &lt;ESC&gt; drop to shell, &lt;Ctrl-c&gt; exit</span>
+      <h2 id="h-install"><span class="h">## </span>Two lines</h2>
+<pre class="box" id="cmd"><span class="ps">❯ </span>brew install eric-jalal/tap/zellijchad
+<span class="ps">❯ </span>zchad setup</pre>
+      <div class="cta" style="margin:0 0 14px"><button class="btn primary" type="button" id="yank"><kbd>y</kbd>yank</button></div>
+      <p class="dim">Homebrew brings the commands, the plugins and zellij. <code>zchad setup</code> wires them into zellij's config, Claude Code's hooks and zsh, all linked to Homebrew's copy, so <code>brew upgrade zellijchad</code> updates everything in place. <code>zchad setup --uninstall</code> takes it out again.</p>
+<pre class="box"><span class="cmt"># or from a clone</span>
+<span class="ps">❯ </span>git clone https://github.com/Eric-Jalal/ZellijChad
 <span class="ps">❯ </span>cd ZellijChad
 <span class="ps">❯ </span>./install.sh</pre>
-      <div class="cta" style="margin:0 0 14px"><button class="btn primary" type="button" id="yank"><kbd>y</kbd>yank</button></div>
-      <p class="dim">Everything it changes is listed in the README and taken out again by <code>./install.sh --uninstall</code>. To upgrade: <code>git pull &amp;&amp; ./install.sh</code>. Running sessions keep their old bars until they restart once.</p>
+      <p class="dim">Everything either way changes is listed in the README; <code>./install.sh --uninstall</code> takes it out. To upgrade a clone: <code>git pull &amp;&amp; ./install.sh</code>. Running sessions keep their old bars until they restart once.</p>
       <table class="ls">
         <thead><tr><th>needs</th><th>version</th><th>for</th></tr></thead>
         <tbody>
@@ -666,7 +670,8 @@ zc-helper.wasm: <span class="green">OK</span></pre>
           <tr><td>zsh</td><td></td><td class="dim">the session wrapper</td></tr>
           <tr><td>git</td><td>2.38+</td><td class="dim">merge-tree --write-tree</td></tr>
           <tr><td>gh</td><td class="faint">optional</td><td class="dim">pull requests</td></tr>
-          <tr><td>cargo</td><td class="faint">optional</td><td class="dim">builds the plugins; without it they're downloaded and checked</td></tr>
+          <tr><td>brew</td><td class="faint">optional</td><td class="dim">installs zchad, the plugins (checked against the formula's sha256) and zellij</td></tr>
+          <tr><td>cargo</td><td class="faint">optional</td><td class="dim">a clone builds the plugins; without it they're downloaded and checked</td></tr>
         </tbody>
       </table>
       <p class="dim" style="margin:0">Tested on macOS.</p>
@@ -707,7 +712,8 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   <div class="pane">
     <span class="ttl">releases</span><span class="sz" aria-hidden="true"></span>
     <h2 id="h-log" class="sr">Releases</h2>
-<pre><span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.0" class="yellow">v0.4.0</a>  <span class="faint">2026-12-16</span>  zellij 0.46, agents, flat edges, Octicons
+<pre><span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.1" class="yellow">v0.4.1</a>  <span class="faint">2026-12-21</span>  brew install eric-jalal/tap/zellijchad, zchad setup
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.0" class="yellow">v0.4.0</a>  <span class="faint">2026-12-16</span>  zellij 0.46, agents, flat edges, Octicons
 <span class="red">|</span> <span class="green">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.1" class="yellow">v0.3.1</a>  <span class="faint">2026-12-16</span>  the bars for zellij 0.42, flat edges and Octicons <span class="faint">(release-0.42)</span>
 <span class="red">|</span><span class="green">/</span>
 <span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.0" class="yellow">v0.3.0</a>  <span class="faint">2026-12-13</span>  installer, helpers and tests follow the rename to zchad
@@ -730,7 +736,7 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   <span class="blk where"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v7.9h-13z"/></svg><span id="sSec">readme</span></span>
   <span class="row" id="sRow">
     <span class="seg blue b wide"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.2" r="1.7"/><circle cx="4" cy="12.8" r="1.7"/><circle cx="12" cy="5.4" r="1.7"/><path d="M4 5v6M12 7.1c0 2.6-4 2-8 4"/></svg>main</span>
-    <span class="seg green wide">v0.4.0</span>
+    <span class="seg green wide">v0.4.1</span>
     <span class="seg dim wide">zellij 0.46.1</span>
     <span class="seg peach" id="sElse" title="something needs you in tab 3" hidden><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>1</span>
     <span class="msg" id="sMsg" aria-live="polite"></span>
@@ -1036,9 +1042,9 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   }
 
   /* ---------- yank ---------- */
-  var INSTALL = 'git clone https://github.com/Eric-Jalal/ZellijChad\ncd ZellijChad\n./install.sh\n';
+  var INSTALL = 'brew install eric-jalal/tap/zellijchad\nzchad setup\n';
   function yank() {
-    function ok() { flash('3 lines yanked'); }
+    function ok() { flash('2 lines yanked'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(INSTALL).then(ok, function () { flash('E353: Nothing in register "', true); });
     } else {
@@ -1092,7 +1098,8 @@ zc-helper.wasm: <span class="green">OK</span></pre>
     lock: toggleLock,
     gh: function () { window.open('https://github.com/Eric-Jalal/ZellijChad', '_blank', 'noopener'); },
     sudo: function () { flash('zchad is not in the sudoers file. This incident will be reported.', true); },
-    zchad: function () { flash('zchad runs in your terminal, not in this page: ./install.sh'); },
+    zchad: function () { flash('zchad runs in your terminal, not in this page: brew install eric-jalal/tap/zellijchad'); },
+    brew: function (a) { flash(/^install\b/.test(a || '') ? 'Error: this is a web page, not a Cellar. Try it in your terminal: y yanks it' : 'brew install eric-jalal/tap/zellijchad'); },
     zellij: function () { flash('you are looking at it. sort of.'); }
   };
   CMDS.colo = CMDS.colorscheme = CMDS.theme;

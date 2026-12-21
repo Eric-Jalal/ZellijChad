@@ -37,6 +37,15 @@
 
 ## Install
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install eric-jalal/tap/zellijchad
+zchad setup
+```
+
+Or from a clone:
+
 ```sh
 git clone https://github.com/Eric-Jalal/ZellijChad
 cd ZellijChad
@@ -45,7 +54,9 @@ cd ZellijChad
 
 Then open a new terminal. Sessions that are already running pick the new bars up when they restart once (`Ctrl q`, then `zellij attach <name>`: their Claude panes resume).
 
-**Needs:** zellij 0.46, Python 3, zsh, git 2.38 or newer for the conflict forecast. The [GitHub CLI](https://cli.github.com) is used for pull requests when it is there. Rust with `rustup target add wasm32-wasip1` builds the three plugins locally; without it the installer downloads them from the [latest release](https://github.com/Eric-Jalal/ZellijChad/releases/latest) and checks them against its `SHA256SUMS`.
+**With Homebrew** the formula ([Eric-Jalal/homebrew-tap](https://github.com/Eric-Jalal/homebrew-tap)) installs the commands, the plugins of the release (checked against the formula's sha256) and zellij. Homebrew may not touch your home directory, so `zchad setup` does the rest: it is `./install.sh` with the same options, and it links everything to Homebrew's copy. `brew upgrade zellijchad` then updates the commands and the plugins in place, with nothing to run again. Run `zchad setup` again when zellij moves to a new minor version, and `zchad setup --uninstall` before `brew uninstall zellijchad`. One thing to know: if Homebrew installed your zellij and it is older than 0.46, `brew install` upgrades it, and the new zellij cannot attach to sessions that the old one still runs. Finish those first, or keep the old zellij with `brew install --ignore-dependencies eric-jalal/tap/zellijchad`.
+
+**Needs:** zellij 0.46, Python 3, zsh, git 2.38 or newer for the conflict forecast. The [GitHub CLI](https://cli.github.com) is used for pull requests when it is there. From a clone, Rust with `rustup target add wasm32-wasip1` builds the three plugins locally; without it the installer downloads them from the [latest release](https://github.com/Eric-Jalal/ZellijChad/releases/latest) and checks them against its `SHA256SUMS`.
 
 **Still on zellij 0.42?** The installer gives you the bars made for 0.42 ([ZellijChad 0.3.1](https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.1): the same look, flat edges and Octicons included) with everything else of this version. The agent states in the bars need zellij 0.46. zellij 0.43 to 0.45 are not supported.
 
@@ -56,15 +67,15 @@ Then open a new terminal. Sessions that are already running pick the new bars up
 
 | Where | What |
 |---|---|
-| `~/.local/bin/` | `zchad`, `zchad-state`, `claude-resume`, and `zellij-claude`, a link to `zchad` under the name the project started with |
-| `~/.config/zellij/plugins/` | `status-bar.wasm`, `tab-bar.wasm` (the bars), `zc-helper.wasm` (runs the keys in the background) |
+| `~/.local/bin/` | `zchad`, `zchad-state`, `claude-resume`, and `zellij-claude`, a link to `zchad` under the name the project started with. With Homebrew these are links to its copy |
+| `~/.config/zellij/plugins/` | `status-bar.wasm`, `tab-bar.wasm` (the bars), `zc-helper.wasm` (runs the keys in the background). With Homebrew, links to the plugins in its copy |
 | `~/.config/zellij/config.kdl` | the keys, the two bar aliases, the helper, `serialization_interval 1`, `on_force_close "detach"`. Every change sits between `// >>> zellij-claude` and `// <<< zellij-claude`; a line it replaces is kept and restored on uninstall. Your own bindings win: a key that is taken is left alone. A backup is saved as `config.kdl.bak-zellij-claude` |
 | `~/.config/zellij-claude/config.ini` | the settings, written once from [config.example.ini](config.example.ini) and never overwritten |
 | zellij's `permissions.kdl` | grants the plugins their permissions up front, so no question appears in a one-line bar |
 | `~/.claude/settings.json` | hooks: `zchad hook` on `SessionStart`, `Stop`, `SessionEnd`, `UserPromptSubmit` and `Notification`, a `PreToolUse` guard that is a shell test unless some session's memory is switched off, and `zchad-state` on the events that change what a session is doing. A status line if you have none. Skip all with `--no-claude` |
 | `~/.zshrc` | one `source` line for the `zellij` wrapper |
 
-Options: `--link` symlinks the scripts (for hacking on them), `--icons nerd|plain`, `--no-claude`, `--uninstall`. Paths follow `ZELLIJ_CLAUDE_PREFIX` and `ZELLIJ_CONFIG_DIR`.
+Options (for `./install.sh` and `zchad setup` alike): `--link` symlinks the scripts (for hacking on them), `--icons nerd|plain`, `--no-claude`, `--uninstall`. Paths follow `ZELLIJ_CLAUDE_PREFIX` and `ZELLIJ_CONFIG_DIR`.
 </details>
 
 ## The bars
@@ -294,6 +305,7 @@ zchad check               dry run: what a resurrection would resume, pane by pan
 zchad closed [NAME]       what can be reopened
 zchad revive NAME         put a session's held Claude panes back on their conversations now
 zchad config              where the settings are and what they say
+zchad setup [OPTIONS]     after brew install: wire zchad into zellij, Claude Code and zsh (--uninstall)
 claude-resume [TEXT]      pick any recent Claude Code conversation and reopen it in its zellij tab
 ```
 
@@ -391,7 +403,8 @@ The session tests drive a real zellij client in a pty. They run in throwaway ses
 ## Uninstall
 
 ```sh
-./install.sh --uninstall
+./install.sh --uninstall                                 # from a clone
+zchad setup --uninstall && brew uninstall zellijchad     # with Homebrew
 ```
 
 ## Credits
