@@ -600,7 +600,7 @@ a07e5512c9f3|dev</pre>
     <div class="pane">
       <span class="ttl">wc</span><span class="sz" aria-hidden="true"></span>
 <pre><span class="ps">❯ </span>wc -l bin/zchad bin/zchad-state plugins/*/src/*.rs
-    3842 bin/zchad
+    3861 bin/zchad
       40 bin/zchad-state
     1050 plugins/status-bar/src/keys.rs
      197 plugins/status-bar/src/main.rs
@@ -608,7 +608,7 @@ a07e5512c9f3|dev</pre>
      393 plugins/tab-bar/src/main.rs
      131 plugins/zc-helper/src/main.rs
      708 plugins/zc-ui/src/lib.rs
-    6981 total</pre>
+    7000 total</pre>
       <p class="dim" style="margin:0"><code>keys.rs</code> is the only code borrowed from zellij's bars. <code>tools/upstream.py diff</code> shows what changed upstream, and a weekly job opens an issue for every new zellij release.</p>
     </div>
   </div>
@@ -636,7 +636,7 @@ zc-helper.wasm: <span class="green">OK</span></pre>
       <thead><tr><th>suite</th><th>checks</th><th>zellij 0.46.1</th><th>zellij 0.42.2</th><th>what it does</th></tr></thead>
       <tbody>
         <tr><td>test_git</td><td>65</td><td class="green">pass</td><td class="faint">no zellij needed</td><td class="dim">git, pull request and memory logic on throwaway repositories, no network</td></tr>
-        <tr><td>test_fix</td><td>15</td><td class="green">pass</td><td class="faint">no zellij needed</td><td class="dim">saved sessions written by hand, including panes zellij saved while Claude was shutting down</td></tr>
+        <tr><td>test_fix</td><td>24</td><td class="green">pass</td><td class="faint">no zellij needed</td><td class="dim">fix and revive on saved sessions written by hand, Claude panes saved as caffeinate or (2.1.348) too</td></tr>
         <tr><td>e2e_git</td><td>23</td><td class="green">pass</td><td class="green">pass</td><td class="dim">the bars and the menu in a real zellij, read off a virtual screen</td></tr>
         <tr><td>e2e_agents</td><td>14</td><td class="green">pass</td><td class="faint">0.46 only</td><td class="dim">states, Alt a, agents, send, wait, next, with a stand-in for Claude</td></tr>
         <tr><td>e2e_reopen</td><td>13</td><td class="green">pass</td><td class="green">pass</td><td class="dim">closed panes and tabs come back where they were</td></tr>
