@@ -288,7 +288,7 @@ details p{color:var(--muted);margin:6px 0 4px 2ch}
 <section id="readme" data-n="1" aria-labelledby="h-readme">
   <div class="pane">
     <span class="ttl">~/zellijchad</span><span class="sz" aria-hidden="true"></span>
-    <p class="cmt"># v0.4.1 · zellij 0.46.1 · MIT · plugins for stock zellij, not a fork</p>
+    <p class="cmt"># v0.4.2 · zellij 0.46.1 · MIT · plugins for stock zellij, not a fork</p>
     <h1 id="h-readme" class="sr">ZellijChad</h1>
 <pre class="logo" aria-hidden="true"><span class="z"><i class="f">███████</i><i class="s">╗</i><i class="f">███████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i>     <i class="f">██</i><i class="s">╗</i></span><span class="c"> <i class="f">██████</i><i class="s">╗</i><i class="f">██</i><i class="s">╗</i>  <i class="f">██</i><i class="s">╗</i> <i class="f">█████</i><i class="s">╗</i> <i class="f">██████</i><i class="s">╗</i> </span>
 <span class="z"><i class="s">╚══</i><i class="f">███</i><i class="s">╔╝</i><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i>     <i class="f">██</i><i class="s">║</i></span><span class="c"><i class="f">██</i><i class="s">╔════╝</i><i class="f">██</i><i class="s">║</i>  <i class="f">██</i><i class="s">║</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i><i class="f">██</i><i class="s">╔══</i><i class="f">██</i><i class="s">╗</i></span>
@@ -572,7 +572,7 @@ Auto-merging src/Header.tsx
   <div class="pane">
     <span class="ttl">/proc/zellijchad</span><span class="sz" aria-hidden="true"></span>
     <h2 id="h-proc"><span class="h">## </span>Internals, for the curious</h2>
-    <p class="lede" style="margin:0">How it works, with real numbers from v0.4.1. Nothing here is a mock-up except the session ids and the tree id.</p>
+    <p class="lede" style="margin:0">How it works, with real numbers from v0.4.2. Nothing here is a mock-up except the session ids and the tree id.</p>
   </div>
   <div>
     <div class="pane">
@@ -614,7 +614,7 @@ a07e5512c9f3|dev</pre>
   </div>
   <div>
     <div class="pane">
-      <span class="ttl">v0.4.1 assets</span><span class="sz" aria-hidden="true"></span>
+      <span class="ttl">v0.4.2 assets</span><span class="sz" aria-hidden="true"></span>
 <pre><span class="ps">❯ </span>ls -l *.wasm | awk '{print $5, $9}'
 1903114 status-bar.wasm
 1761993 tab-bar.wasm
@@ -713,7 +713,8 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   <div class="pane">
     <span class="ttl">releases</span><span class="sz" aria-hidden="true"></span>
     <h2 id="h-log" class="sr">Releases</h2>
-<pre><span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.1" class="yellow">v0.4.1</a>  <span class="faint">2026-12-21</span>  brew install eric-jalal/tap/zellijchad, zchad setup
+<pre><span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.2" class="yellow">v0.4.2</a>  <span class="faint">2026-12-29</span>  Claude panes saved busy or mid-shutdown resume after a reboot
+<span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.1" class="yellow">v0.4.1</a>  <span class="faint">2026-12-21</span>  brew install eric-jalal/tap/zellijchad, zchad setup
 <span class="red">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.4.0" class="yellow">v0.4.0</a>  <span class="faint">2026-12-16</span>  zellij 0.46, agents, flat edges, Octicons
 <span class="red">|</span> <span class="green">*</span> <a href="https://github.com/Eric-Jalal/ZellijChad/releases/tag/v0.3.1" class="yellow">v0.3.1</a>  <span class="faint">2026-12-16</span>  the bars for zellij 0.42, flat edges and Octicons <span class="faint">(release-0.42)</span>
 <span class="red">|</span><span class="green">/</span>
@@ -737,7 +738,7 @@ zc-helper.wasm: <span class="green">OK</span></pre>
   <span class="blk where"><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.6h7.4v7.9h-13z"/></svg><span id="sSec">readme</span></span>
   <span class="row" id="sRow">
     <span class="seg blue b wide"><svg class="i" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="3.2" r="1.7"/><circle cx="4" cy="12.8" r="1.7"/><circle cx="12" cy="5.4" r="1.7"/><path d="M4 5v6M12 7.1c0 2.6-4 2-8 4"/></svg>main</span>
-    <span class="seg green wide">v0.4.1</span>
+    <span class="seg green wide">v0.4.2</span>
     <span class="seg dim wide">zellij 0.46.1</span>
     <span class="seg peach" id="sElse" title="something needs you in tab 3" hidden><svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5a4.3 4.3 0 0 0-4.3 4.3c0 3.6-1.7 4.7-1.7 4.7h12s-1.7-1.1-1.7-4.7A4.3 4.3 0 0 0 8 1.5zM6.4 12.2a1.6 1.6 0 0 0 3.2 0z"/></svg>1</span>
     <span class="msg" id="sMsg" aria-live="polite"></span>
