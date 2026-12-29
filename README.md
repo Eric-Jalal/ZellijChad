@@ -392,6 +392,7 @@ No, it is built on zellij's session files, plugin system and attention tracking.
 
 ```sh
 tests/test_git.py     # 65 checks: update rules, rebase and merge against throwaway repositories, a canned GitHub CLI, memory
+tests/test_fix.py     # 15 checks: the layout fix on saved sessions written by hand, panes saved mid-shutdown too
 tests/e2e_git.py      # 23 checks in a real zellij session: bars, auto-update, conflict, the menu, the memory key
 tests/e2e_agents.py   # 14 checks on zellij 0.46: zchad-state, both bars, Alt a, zchad agents, send, wait, next
 tests/e2e_reopen.py   # the reopen keys, directories, the hidden helper

@@ -588,12 +588,33 @@ def claude_argv(cmd, args):
     return None
 
 
+def unreadable(cmd):
+    """The short process name, if a saved command is what `ps` prints for a process whose
+    arguments it cannot read: `(name)` on macOS, `[name]` on Linux. zellij 0.42 saves a pane's
+    command from `ps -ao ppid,args`, and a process that is going away, as every Claude Code is
+    while the machine shuts down, has no readable arguments. If zellij saves the session at that
+    instant, the pane comes back as `(2.1.348)` (the native build runs from versions/<version>)."""
+    m = re.fullmatch(r"\((.+)\)|\[(.+)\]", cmd or "")
+    return (m.group(1) or m.group(2)) if m else None
+
+
+def maybe_claude(cmd):
+    """A saved command that may have been Claude Code but lost its arguments. Only a pane that
+    the snapshot ties to a conversation is resumed on that ground."""
+    name = unreadable(cmd)
+    return bool(name) and (name in ("claude", "node", "bun") or bool(re.fullmatch(r"\d+(\.\d+)+", name)))
+
+
 def leaf_argv(leaf):
     return [str(a) for a in leaf.child("args").args()] if leaf.child("args") else []
 
 
 def is_claude_leaf(leaf):
     return claude_argv(leaf.prop("command"), leaf_argv(leaf)) is not None
+
+
+def may_be_claude_leaf(leaf):
+    return is_claude_leaf(leaf) or maybe_claude(leaf.prop("command"))
 
 
 def resume_id(leaf):
@@ -607,7 +628,7 @@ def resume_id(leaf):
 def pair_by_identity(tab, mpanes, entries):
     """Fallback when geometry is unusable (e.g. a fullscreen tab): pair Claude panes by
     the session id in their saved command, then by being the only one left."""
-    claude_leaves = [l for l in leaves(tab) if not l.child("plugin") and is_claude_leaf(l)]
+    claude_leaves = [l for l in leaves(tab) if not l.child("plugin") and may_be_claude_leaf(l)]
     cands = [p for p in mpanes if not p.get("is_plugin") and str(p.get("id")) in entries]
     pairs = []
     for leaf in list(claude_leaves):
@@ -749,7 +770,7 @@ def plan(leaf, entry):
     base = os.path.basename(cmd) if cmd else None
     old = claude_argv(cmd, leaf_argv(leaf))
     if old is None:
-        if entry is None or (base is not None and base not in SHELLS):
+        if entry is None or (base is not None and base not in SHELLS and not maybe_claude(cmd)):
             return None
         old = []
     sid = entry["session_id"] if entry else None
@@ -1548,7 +1569,7 @@ def revive(name, srv, force=False):
         for k, leaf in enumerate(tab_leaves(t["node"])):
             e = places.get((t["index"], t["name"], k))
             p = view["panes"].get(ids.get(id(leaf)))
-            if e and p and p["held"] and is_claude_leaf(leaf) \
+            if e and p and p["held"] and may_be_claude_leaf(leaf) \
                     and not resume_id(leaf) and transcript_exists(e["session_id"]):
                 targets[k] = e
         if targets:
