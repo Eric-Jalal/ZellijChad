@@ -605,6 +605,21 @@ def maybe_claude(cmd):
     return bool(name) and (name in ("claude", "node", "bun") or bool(re.fullmatch(r"\d+(\.\d+)+", name)))
 
 
+def spawned_argv(spawned):
+    """The arguments of Claude Code, if zellij's metadata says the pane was opened as Claude Code.
+    `terminal_command` in session-metadata.kdl is the command a command pane was opened with; the
+    layout holds what ran in it at the last save, and zellij 0.42 takes that from the pane
+    process's CHILD: a Claude Code at work is saved as `caffeinate -i -t 300` or a command it ran.
+    A command pane runs one process, so one opened as Claude Code still was Claude Code."""
+    if not spawned:
+        return None
+    try:
+        parts = shlex.split(spawned)
+    except ValueError:
+        parts = spawned.split()
+    return claude_argv(parts[0], parts[1:]) if parts else None
+
+
 def leaf_argv(leaf):
     return [str(a) for a in leaf.child("args").args()] if leaf.child("args") else []
 
@@ -764,11 +779,14 @@ def transcript_cwd(sid):
     return None
 
 
-def plan(leaf, entry):
-    """Return (command, args, cwd, note) for a pane, or None to leave it alone."""
+def plan(leaf, entry, spawned=None):
+    """Return (command, args, cwd, note) for a pane, or None to leave it alone. `spawned` is the
+    command zellij's metadata says the pane was opened with."""
     cmd = leaf.prop("command")
     base = os.path.basename(cmd) if cmd else None
     old = claude_argv(cmd, leaf_argv(leaf))
+    if old is None:
+        old = spawned_argv(spawned)
     if old is None:
         if entry is None or (base is not None and base not in SHELLS and not maybe_claude(cmd)):
             return None
@@ -827,7 +845,7 @@ def rewrite(name, dry=False, gen=None):
     for tname, leaf, mp in matched:
         key = str(mp.get("id"))
         entry = entries.get(key)
-        p = plan(leaf, entry)
+        p = plan(leaf, entry, mp.get("terminal_command"))
         if p is None:
             continue
         used.add(key)
@@ -1200,7 +1218,8 @@ def pane_record(view, pid, entries):
 
 def tab_layout(view, tab, entries, targets=None):
     """A new-tab layout for one tab of `view`: its own panes and sizes, Claude panes resuming.
-    With `targets` ({slot: entry}) only those slots are rewritten (revive)."""
+    With `targets` ({slot: (entry, command the pane was opened with)}) only those slots are
+    rewritten (revive)."""
     node = parse(view["text"][tab["node"].start:tab["node"].end]).children[0]
     ids = leaf_pane_ids(view)
     for k, (orig, leaf) in enumerate(zip(tab_leaves(tab["node"]), tab_leaves(node))):
@@ -1212,7 +1231,7 @@ def tab_layout(view, tab, entries, targets=None):
             continue
         if targets is not None:
             if k in targets:
-                p = plan(leaf, targets[k])
+                p = plan(leaf, *targets[k])
                 if p:
                     apply(leaf, p[0], p[1], p[2])
             continue
@@ -1561,17 +1580,17 @@ def revive(name, srv, force=False):
         for k, leaf in enumerate(tab_leaves(t["node"])):
             pid = ids.get(id(leaf))
             if pid is not None and str(pid) in entries:
-                places[(t["index"], t["name"], k)] = entries[str(pid)]
+                places[(t["index"], t["name"], k)] = (entries[str(pid)], old["panes"][pid]["command"])
     ids = leaf_pane_ids(view)
     todo = []
     for t in view["tabs"]:
         targets = {}
         for k, leaf in enumerate(tab_leaves(t["node"])):
-            e = places.get((t["index"], t["name"], k))
+            e, spawned = places.get((t["index"], t["name"], k), (None, None))
             p = view["panes"].get(ids.get(id(leaf)))
-            if e and p and p["held"] and may_be_claude_leaf(leaf) \
+            if e and p and p["held"] and (may_be_claude_leaf(leaf) or spawned_argv(spawned) is not None) \
                     and not resume_id(leaf) and transcript_exists(e["session_id"]):
-                targets[k] = e
+                targets[k] = (e, spawned)
         if targets:
             todo.append((t, targets))
     if not todo:
@@ -1601,7 +1620,7 @@ def revive(name, srv, force=False):
         zj(name, "close-tab")
         time.sleep(0.4)
         open_tab(name, t["name"], t["index"], text, view["cwd"], has_floating and t["floating_hidden"])
-        done.append("%s (%s)" % (t["name"], ", ".join(e["session_id"][:8] for e in targets.values())))
+        done.append("%s (%s)" % (t["name"], ", ".join(e["session_id"][:8] for e, _ in targets.values())))
     if first and first in tab_names(name):
         zj(name, "go-to-tab-name", first, check=False)
     log("revive %s: %s" % (name, "; ".join(done) if done else "no tab could be revived safely"))
